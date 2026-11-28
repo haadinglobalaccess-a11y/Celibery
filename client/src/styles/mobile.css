@@ -21,7 +21,53 @@
     height: 40px;
   }
 
-  /* ---------- Product rails: two cards in view, the next one peeking ---------- */
+  /* ---------- Shop by category: an even two-column grid, no swiping (client feedback) ----------
+     Every category is on screen at once, tiles line up in rows, and the photos are larger
+     (tall 4:5 frames, about 170 x 215 px at 390 px wide instead of a 157 px square). */
+  .cx-lineup .cx-lineup__track {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 12px;
+    margin-inline: 0;
+    padding: 0;
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+  .cx-lineup .cx-lineup__card {
+    flex: none;
+    gap: 10px;
+    min-width: 0;
+  }
+  .cx-lineup .cx-lineup__media .cx-art {
+    aspect-ratio: 4 / 5;
+  }
+  .cx-lineup .cx-lineup__name {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  /* An odd last category sits centred at the same size instead of leaving a gap. */
+  .cx-lineup .cx-lineup__card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc(50% - 6px);
+  }
+
+  /* ---------- Explore the collection: a two-column product grid, no swiping ----------
+     The first four products; "View all" above opens the full list. */
+  .cx-collection .cx-rail__track {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-columns: auto;
+    gap: 12px;
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+  .cx-collection .cx-rail__item:nth-child(n + 5) {
+    display: none;
+  }
+
+  /* Other product rails (e.g. related products): two cards in view, the next one peeking. */
   .cx-rail__track {
     grid-auto-columns: calc((100% - 12px) / 2.15);
     gap: 12px;
@@ -69,10 +115,23 @@
 
   /* Seasonal offers keep their original stacked, full-width banners (client preference, 28 Nov 2026). */
 
-  /* ---------- Customer videos: smaller portrait cards, almost two in view ---------- */
-  /* .hv prefix: homeVideos.css may load after this file. */
+  /* ---------- Customer videos: a 2 x 2 grid of the first four, no swiping ----------
+     .hv prefix: homeVideos.css may load after this file. */
+  .hv .hv__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-inline: 0;
+    padding-inline: 0;
+    overflow: visible;
+    scroll-snap-type: none;
+  }
   .hv .hv__slot {
-    flex-basis: 58%;
+    flex: none;
+    min-width: 0;
+  }
+  .hv .hv__slot:nth-child(n + 5) {
+    display: none;
   }
 
   /* ---------- Why CELIBERY: compact rows ---------- */
