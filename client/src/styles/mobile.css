@@ -41,6 +41,14 @@
   .cx-lineup .cx-lineup__media .cx-art {
     aspect-ratio: 4 / 5;
   }
+  /* The square studio photo fills the tall frame (no darker bands above and below it). Drawn
+     "photo coming soon" placeholders keep their whole drawing. */
+  .cx-lineup .cx-lineup__media .cx-art[data-kind='art'] > img {
+    object-fit: cover;
+  }
+  .cx-lineup .cx-lineup__media .cx-art[data-kind='art'] > .cx-art__fill {
+    display: none;
+  }
   .cx-lineup .cx-lineup__name {
     font-size: 0.9375rem;
     font-weight: 600;
