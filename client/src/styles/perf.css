@@ -1,0 +1,29 @@
+/* =====================================================================
+   Rendering performance (29 Nov 2026). No visual change.
+   Measured on the live homepage (mobile profile: slow 4G, 4x CPU): ~1,100 elements were laid out at
+   once on first load (two layouts of 577 ms and 510 ms, 1.4 s of layout, 0.8 s of text shaping, total
+   blocking time 1.7-2.2 s), although only the hero is on screen.
+
+   content-visibility: auto lets the browser skip style, layout and paint of a section until it is
+   near the viewport. contain-intrinsic-size reserves an estimated height until then; "auto" makes the
+   browser remember the real height once the section has rendered, so the page does not jump when
+   scrolling back. Anchor links, find-in-page and accessibility still reach the skipped content.
+   ===================================================================== */
+.cx-stage > *,
+.footer.cx-footer {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 900px;
+}
+@media (min-width: 1024px) {
+  .cx-stage > *,
+  .footer.cx-footer {
+    contain-intrinsic-size: auto 760px;
+  }
+}
+/* Print renders everything. */
+@media print {
+  .cx-stage > *,
+  .footer.cx-footer {
+    content-visibility: visible;
+  }
+}

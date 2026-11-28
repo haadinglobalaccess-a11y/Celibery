@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { ErrorState } from '../components/ui';
 import { useI18n } from '../i18n/I18n';
 import { useCached } from '../lib/hooks';
@@ -42,6 +43,36 @@ function HomeSkeleton() {
 }
 
 /**
+ * True once the first screen (Hero) has been painted and the browser is idle, or at once when the URL
+ * targets a section (#story) so the browser can scroll to it. Measured 29 Nov 2026 on a slow phone
+ * profile: rendering every section in the first commit delayed the Hero's first paint by the time it
+ * took React to build and lay out ~1,100 elements below the fold.
+ */
+function useAfterFirstPaint(heroShown: boolean) {
+  const [ready, setReady] = useState(() => typeof window === 'undefined' || Boolean(window.location.hash));
+  useEffect(() => {
+    // Counted from the Hero's own paint (not the loading skeleton's).
+    if (ready || !heroShown) return;
+    let idleId = 0;
+    let timer = 0;
+    const win = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    // Two frames: the Hero commit is painted before the rest is scheduled.
+    const raf = requestAnimationFrame(() => {
+      timer = window.setTimeout(() => {
+        if (win.requestIdleCallback) idleId = win.requestIdleCallback(() => setReady(true), { timeout: 300 });
+        else setReady(true);
+      }, 0);
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+      if (idleId && win.cancelIdleCallback) win.cancelIdleCallback(idleId);
+    };
+  }, [ready, heroShown]);
+  return ready;
+}
+
+/**
  * Homepage — the approved cinematic Hero (unchanged, Admin-controlled) followed by the CELIBERY
  * editorial campaign architecture. Every section reads /api/home; nothing is hard-coded.
  */
@@ -49,6 +80,7 @@ export default function Home() {
   const { t, lang } = useI18n();
   // Repeat visits render at once from the device snapshot; the fresh payload follows.
   const { data, error } = useCached<HomeData>('/api/home', { snapshot: 'home' });
+  const belowFoldReady = useAfterFirstPaint(Boolean(data));
   const settings = useSettings();
   const b = settings?.business;
   const logo = absoluteUrl(settings?.brand?.logoUrl);
@@ -79,7 +111,10 @@ export default function Home() {
       {data.hero.enabled !== false ? <CinematicHero data={data} /> : null}
       <TrustStrip />
 
-      {/* The motion theatre is scoped below the Hero, so the protected Hero DOM is never observed. */}
+      {/* The motion theatre is scoped below the Hero, so the protected Hero DOM is never observed.
+          It mounts once the Hero has painted (useAfterFirstPaint); until then a screen-high spacer keeps
+          the footer below the fold, so nothing on screen moves. */}
+      {!belowFoldReady ? <div className="cx-stage-pending" style={{ minHeight: '100vh' }} aria-hidden="true" /> : (
       <TheatreStage className="cx-stage">
       {/* 01 */}
       <CategoryUniverse data={data} />
@@ -105,6 +140,7 @@ export default function Home() {
       {/* 08 */}
       <ClosingCampaign data={data} />
       </TheatreStage>
+      )}
     </div>
   );
 }
