@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { installErrorReporting } from './lib/errorReporting';
 import { cachedGet } from './lib/hooks';
+import { installPrefetch } from './lib/prefetch';
 import { AuthProvider } from './state/auth';
 import { CartProvider } from './state/cart';
 import { initCurrency } from './state/currency';
@@ -35,6 +36,10 @@ if (!window.location.pathname.startsWith('/admin')) {
     void cachedGet('/api/home/videos').catch(() => undefined);
   }
 }
+
+// Pages open from data requested ahead of time: on link touch/hover/focus, and the shop and category
+// listings once the first page has loaded (lib/prefetch.ts; public catalogue data only).
+installPrefetch();
 
 // Error tracking (no-op unless VITE_SENTRY_DSN was set at build time).
 installErrorReporting();

@@ -1,16 +1,39 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, get } from './api';
+import { isFresh, isPublicPath, loadPublic, peekPublic } from './swr';
 
 type State<T> = { data: T | null; error: ApiError | null; loading: boolean };
 
 /** Fetches JSON for a path; re-fetches when the path changes. Pass null to skip. */
 export function useApi<T>(path: string | null) {
-  const [state, setState] = useState<State<T>>({ data: null, error: null, loading: Boolean(path) });
+  // Public catalogue paths start from the in-memory copy (lib/swr.ts) when there is one.
+  const [state, setState] = useState<State<T>>(() => {
+    const hit = path && isPublicPath(path) ? peekPublic<T>(path) : undefined;
+    return hit ? { data: hit.data, error: null, loading: false } : { data: null, error: null, loading: Boolean(path) };
+  });
   const [nonce, setNonce] = useState(0);
   useEffect(() => {
     if (!path) {
       setState({ data: null, error: null, loading: false });
       return;
+    }
+    if (isPublicPath(path)) {
+      let alive = true;
+      const hit = peekPublic<T>(path);
+      if (hit) setState((s) => (s.data === hit.data && !s.loading && !s.error ? s : { data: hit.data, error: null, loading: false }));
+      else setState((s) => ({ data: s.data, error: null, loading: true }));
+      // A fresh copy is used as it is; an older one is refreshed in the background (reload() always refreshes).
+      if (hit && isFresh(path) && nonce === 0) return () => void (alive = false);
+      loadPublic<T>(path)
+        .then((res) => {
+          if (!alive) return;
+          setState((s) => (s.data === res.data && !s.loading && !s.error ? s : { data: res.data, error: null, loading: false }));
+        })
+        .catch((error) => {
+          // With a copy on screen a failed refresh is not an error state.
+          if (alive && !hit) setState({ data: null, error: error as ApiError, loading: false });
+        });
+      return () => void (alive = false);
     }
     const ctrl = new AbortController();
     setState((s) => ({ data: s.data, error: null, loading: true }));

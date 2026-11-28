@@ -4,7 +4,8 @@ import { Icon } from '../components/Icon';
 import { ProductCard, ProductGridSkeleton } from '../components/ProductCard';
 import { Crumbs, EmptyState, ErrorState, NotFound } from '../components/ui';
 import { useI18n } from '../i18n/I18n';
-import { api, qs } from '../lib/api';
+import { qs } from '../lib/api';
+import { isFresh, loadPublic, peekPublic, type ApiResult } from '../lib/swr';
 import { colourName, connectorLabel, formatInt, L, placeholderFor } from '../lib/format';
 import { cloudinaryAt, responsiveImg } from '../lib/media';
 import { useApi, useCached } from '../lib/hooks';
@@ -183,14 +184,27 @@ export default function Shop({ mode, collectionSlug }: { mode: Mode; collectionS
       setState({ items: [], total: 0, pages: 1, loading: false, error: false });
       return;
     }
-    const ctrl = new AbortController();
-    setState((s) => ({ ...s, loading: true, error: false }));
-    api<ProductCardData[]>(`/api/products${query}`, { signal: ctrl.signal })
-      .then((r) => setState({ items: r.data, total: Number(r.meta?.total ?? 0), pages: Number(r.meta?.pages ?? 1), loading: false, error: false }))
-      .catch((e) => {
-        if ((e as Error).name !== 'AbortError') setState((s) => ({ ...s, loading: false, error: true }));
-      });
-    return () => ctrl.abort();
+    // Listings come from the shared public cache (lib/swr.ts): a listing seen or prefetched before
+    // shows at once and is refreshed in the background. `alive` drops answers for an outdated query.
+    const path = `/api/products${query}`;
+    let alive = true;
+    const apply = (r: ApiResult<ProductCardData[]>) =>
+      setState({ items: r.data, total: Number(r.meta?.total ?? 0), pages: Number(r.meta?.pages ?? 1), loading: false, error: false });
+    const hit = peekPublic<ProductCardData[]>(path);
+    if (hit) apply(hit);
+    else setState((s) => ({ ...s, loading: true, error: false }));
+    if (!(hit && isFresh(path) && nonce === 0)) {
+      loadPublic<ProductCardData[]>(path)
+        .then((r) => {
+          if (alive && r !== hit) apply(r);
+        })
+        .catch(() => {
+          if (alive && !hit) setState((s) => ({ ...s, loading: false, error: true }));
+        });
+    }
+    return () => {
+      alive = false;
+    };
   }, [query, mode, q, nonce]);
 
   const set = (k: string, v: string | null) => {
