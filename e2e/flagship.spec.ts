@@ -115,6 +115,11 @@ test.describe.serial('Featured and Flagship selections', () => {
     await page.goto('/en');
     const flagships = page.locator('.cx-flagships');
     await expect(flagships).toBeVisible();
+    // Below-the-fold sections render when they approach the viewport (content-visibility: auto,
+    // styles/perf.css), as for a visitor scrolling down: bring the section into view before reading it.
+    await flagships.scrollIntoViewIfNeeded();
+    // innerText reflects the rendered layout, which follows on the next frames.
+    await expect.poll(() => flagships.innerText()).toContain('Flagship Beta');
     const text = await flagships.innerText();
     expect(text.indexOf('Flagship Beta')).toBeGreaterThan(-1);
     expect(text.indexOf('Flagship Alpha')).toBeGreaterThan(text.indexOf('Flagship Beta')); // order 1 before order 2
