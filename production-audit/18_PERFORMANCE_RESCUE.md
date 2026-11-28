@@ -88,7 +88,31 @@ Local server = `e2e/server.ts` (in-memory MongoDB, demo catalogue). Its assets a
 | `/api/products?q=charger` | 760 / 986 ms | 470–1000 ms (text search, uncached by design) |
 | `/api/faq` | 742 / 820 ms | ~450 ms (B8) |
 
-After-deploy backend numbers: **NOT YET MEASURED** (needs the deploy).
+**Backend after deploy (live, same method):**
+
+| Endpoint | Before min / avg | After min / avg |
+|---|---|---|
+| `/api/products?limit=24` | 526 / 632 ms | **279** / 487 ms |
+| `/api/faq` | 742 / 820 ms | **278** / 541 ms |
+| `/api/home` | 280 / 454 ms | 279 / 507 ms |
+| `/api/health/live` | 290 / 373 ms | 279 / 294 ms |
+
+The minimums now sit at the network floor. The averages still include occasional +250 ms admin-version lookups (B6, kept for correctness).
+
+**Live site after deploy (same profiles as §1):**
+
+| | Before (live) | After (live) |
+|---|---|---|
+| Mobile cold TBT | 1.69 / 2.23 s | **1.42 / 1.26 s** |
+| Mobile warm TBT | 1.07 / 1.61 s | **0.71 / 0.71 s** |
+| Mobile warm FCP | 5.29 s (waking server) / 1.49 s | **1.00 / 0.98 s** |
+| Mobile warm LCP | 6.22 s (waking server) / 2.62 s | **1.00 / 0.98 s** |
+| Mobile cold FCP / LCP | 4.20 / 5.85 s, 2.88 / 6.05 s | 4.20 / 6.02 s, 2.66 / 4.08 s (network-bound) |
+| Desktop warm FCP / LCP (5 runs after) | 0.55 / 0.55–0.94 s | **0.44–0.54 / 0.44–0.96 s** |
+| Desktop TBT | 10–111 ms | **0–14 ms** |
+| CLS (all) | 0–0.037 | 0–0.037 |
+
+Mobile cold first visits stay network-bound: HTML, 146 KB of JS and the API data over slow 4G with a ~280 ms floor per round trip. See §5.
 
 **B6 deliberately not changed.** I tried answering from a background-refreshed admin version. It broke two existing tests (`tests/scalability.test.ts`) that guarantee an admin change on another instance is visible within ~1 s, so a stale price could be shown for one more request. Change reverted. The ~250 ms cost disappears when the app and the database share a region (limitation 2).
 
@@ -104,7 +128,8 @@ After-deploy backend numbers: **NOT YET MEASURED** (needs the deploy).
 |---|---|
 | Typecheck (server, client, api), ESLint | PASS (0 errors, 0 warnings) |
 | Server tests for the changed areas (auth, security ×3, security-orders, catalog, FAQ, scalability, checkout, audit-remediation, production-readiness) | 117 passed + 2 failed with the version change → change reverted → scalability/auth/catalog/FAQ **45/45 pass** |
-| Full E2E (desktop, mobile, tablet) | Running at the time of the push: 70/146 completed with no failure |
+| Full E2E (desktop, mobile, tablet), 146 tests | 138 passed, 6 skipped (intentional), 2 failed: (1) `flagship.spec.ts:114` read `innerText` of a below-the-fold section before it rendered (content-visibility). The test now scrolls it into view like a visitor; 3/3 pass. (2) `full-audit` mobile: a 500 caused by my rebuilding `client/dist` while the crawl ran; re-run of full-audit + journeys on desktop and mobile: 10/10 pass |
+| Full server suite after all changes | **52 files, 488/488 passed** |
 | Production build | PASS |
 
 ## 7. Deployment and rollback
