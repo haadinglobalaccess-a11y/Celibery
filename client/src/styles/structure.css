@@ -1088,11 +1088,13 @@ html[dir='rtl'] .icon--flip-rtl {
   --k: calc(var(--cap) / 285);
   margin: 0 0 clamp(24px, 3vw, 40px);
   font-family: var(--font-en);
-  /* sized to the story column (container units): the word is ~4.64em wide, so 18cqi fills ~84% of it */
-  font-size: clamp(2.6rem, 18cqi, 6.5rem);
+  /* sized to the story column (container units): with the open spacing below the word is ~5.3em wide,
+     so 16cqi fills ~85% of it */
+  font-size: clamp(2.4rem, 16cqi, 6rem);
   font-weight: 800;
   line-height: 1.2;
-  letter-spacing: -0.035em;
+  /* Open spacing: the letters (and the C against the first E) must not touch (client feedback). */
+  letter-spacing: 0.04em;
   text-align: center;
   white-space: nowrap;
   /* Solid brand white for C, LIB, RY (the earlier 20% white outline read as near-black on the dark
@@ -1112,7 +1114,8 @@ html[dir='rtl'] .icon--flip-rtl {
   width: calc(285 * var(--k));
   height: calc(457 * var(--k));
   vertical-align: calc(-100 * var(--k));
-  margin-inline: calc(-64 * var(--k) + 0.06em) 0.04em;
+  /* The bolt overshoots 64 source px to the left; the extra margin keeps it clear of the C. */
+  margin-inline: calc(-64 * var(--k) + 0.24em) 0.1em;
   -webkit-mask-image: url('/brand/story-e1.png');
   mask-image: url('/brand/story-e1.png');
 }
@@ -1120,7 +1123,7 @@ html[dir='rtl'] .icon--flip-rtl {
   width: calc(273 * var(--k));
   height: calc(409 * var(--k));
   vertical-align: calc(-88 * var(--k));
-  margin-inline: calc(-47 * var(--k) + 0.06em) 0.04em;
+  margin-inline: calc(-47 * var(--k) + 0.16em) 0.1em;
   -webkit-mask-image: url('/brand/story-e2.png');
   mask-image: url('/brand/story-e2.png');
 }
