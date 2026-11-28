@@ -43,18 +43,60 @@ export function invalidateCache(path?: string) {
   else cache.clear();
 }
 
-export function useCached<T>(path: string) {
-  const [data, setData] = useState<T | null>(null);
+/**
+ * Device snapshot of a public payload (no visitor data): a repeat visit renders at once from the last
+ * copy while the fresh one loads, instead of waiting for the network (measured 28 Nov 2026: the
+ * homepage waited 0.6–2 s for /api/home on every visit). Snapshots older than SNAPSHOT_MAX_AGE_MS
+ * are ignored, and the fresh copy always replaces the snapshot when it differs.
+ */
+const SNAPSHOT_MAX_AGE_MS = 7 * 24 * 3600_000;
+const snapshotKey = (key: string) => `celibery.snapshot.${key}.v1`;
+function readPayloadSnapshot<T>(key: string): { data: T; json: string } | null {
+  try {
+    const raw = localStorage.getItem(snapshotKey(key));
+    if (!raw) return null;
+    const { at, json } = JSON.parse(raw) as { at: number; json: string };
+    if (!at || Date.now() - at > SNAPSHOT_MAX_AGE_MS) return null;
+    return { data: JSON.parse(json) as T, json };
+  } catch {
+    return null;
+  }
+}
+function writePayloadSnapshot(key: string, json: string) {
+  try {
+    localStorage.setItem(snapshotKey(key), JSON.stringify({ at: Date.now(), json }));
+  } catch {
+    /* storage full or blocked: the snapshot is only a first-paint shortcut */
+  }
+}
+
+export function useCached<T>(path: string, opts: { snapshot?: string } = {}) {
+  const snapKey = opts.snapshot;
+  // Read once per mount: the snapshot's text is kept to compare with the fresh payload.
+  const [initial] = useState(() => (snapKey ? readPayloadSnapshot<T>(snapKey) : null));
+  const [data, setData] = useState<T | null>(initial?.data ?? null);
   const [error, setError] = useState<ApiError | null>(null);
   useEffect(() => {
     let alive = true;
     cachedGet<T>(path)
-      .then((d) => alive && setData(d))
-      .catch((e) => alive && setError(e));
+      .then((d) => {
+        if (!alive) return;
+        if (snapKey) {
+          const json = JSON.stringify(d);
+          writePayloadSnapshot(snapKey, json);
+          // Unchanged since the snapshot: keep the rendered object, so nothing restarts (hero, motion).
+          if (initial && json === initial.json) return;
+        }
+        setData(d);
+      })
+      .catch((e) => {
+        // With a snapshot on screen a failed refresh is not an error page.
+        if (alive && !initial) setError(e);
+      });
     return () => {
       alive = false;
     };
-  }, [path]);
+  }, [path, snapKey, initial]);
   return { data, error, loading: !data && !error };
 }
 
