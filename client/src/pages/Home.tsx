@@ -47,7 +47,8 @@ function HomeSkeleton() {
  */
 export default function Home() {
   const { t, lang } = useI18n();
-  const { data, error } = useCached<HomeData>('/api/home');
+  // Repeat visits render at once from the device snapshot; the fresh payload follows.
+  const { data, error } = useCached<HomeData>('/api/home', { snapshot: 'home' });
   const settings = useSettings();
   const b = settings?.business;
   const logo = absoluteUrl(settings?.brand?.logoUrl);

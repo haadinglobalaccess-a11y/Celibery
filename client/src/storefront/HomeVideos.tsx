@@ -41,7 +41,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60))
 
 export function HomeVideos() {
   const { t, lang } = useI18n();
-  const { data } = useCached<HomeVideoSectionData>('/api/home/videos');
+  const { data } = useCached<HomeVideoSectionData>('/api/home/videos', { snapshot: 'home-videos' });
   const [playing, setPlaying] = useState<string | null>(null);
   // Memoised: a new array each render re-ran the structured-data effect below on every render.
   const videos = useMemo(() => (data?.enabled ? data.videos.slice(0, 8) : []), [data]);

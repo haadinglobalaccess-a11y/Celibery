@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { installErrorReporting } from './lib/errorReporting';
+import { cachedGet } from './lib/hooks';
 import { AuthProvider } from './state/auth';
 import { CartProvider } from './state/cart';
 import { initCurrency } from './state/currency';
@@ -22,6 +23,17 @@ import './styles/celibery.css';
 import './styles/commerce.css';
 import './styles/structure.css';
 import './styles/ugreen.css';
+import './styles/mobile.css';
+
+// Start the first page's data requests now, in parallel with React's first render, instead of from
+// the components' effects after it (the requests are shared through cachedGet, never sent twice).
+if (!window.location.pathname.startsWith('/admin')) {
+  void cachedGet('/api/settings/public').catch(() => undefined);
+  if (/^\/(?:ar|en)?\/?$/.test(window.location.pathname)) {
+    void cachedGet('/api/home').catch(() => undefined);
+    void cachedGet('/api/home/videos').catch(() => undefined);
+  }
+}
 
 // Error tracking (no-op unless VITE_SENTRY_DSN was set at build time).
 installErrorReporting();

@@ -1,0 +1,120 @@
+/* =====================================================================
+   Premium phone layout (28 Nov 2026, client feedback: "mobile view not right").
+   Loaded last; every rule is inside the phone breakpoint, so tablet and desktop are unchanged.
+   Measured before: the homepage was 10,555 px tall at 390 px wide, one product card filled 72% of
+   the screen, the first two category tiles were full-width, seasonal banners stacked one per screen.
+   ===================================================================== */
+@media (max-width: 639px) {
+  /* ---------- Header: lighter controls so the logo has room ---------- */
+  .header .header__actions {
+    gap: 0;
+  }
+  .header .lang-switch {
+    min-height: 32px;
+    padding: 0 10px;
+    border-width: 1px;
+    font-size: 0.75rem;
+    letter-spacing: 0.02em;
+  }
+  .header .header__actions .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* ---------- Product rails: two cards in view, the next one peeking ---------- */
+  .cx-rail__track {
+    grid-auto-columns: calc((100% - 12px) / 2.15);
+    gap: 12px;
+  }
+
+  /* ---------- "Built for every part of your day": one even two-column set ---------- */
+  .cx-range__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .cx-range__grid .cx-range__tile,
+  .cx-range__grid[data-rest] .cx-range__tile--sm {
+    grid-column: auto;
+    gap: 12px;
+    padding: 16px 12px;
+    border-radius: var(--r-md);
+  }
+  /* An odd last tile takes the full row instead of leaving a hole. */
+  .cx-range__grid .cx-range__tile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .cx-range__grid .cx-range__name {
+    font-size: 1rem;
+  }
+  .cx-range__grid .cx-range__desc {
+    display: none;
+  }
+  .cx-range__grid .cx-range__cta {
+    min-height: 32px;
+    margin-top: 2px;
+    padding-inline: 14px;
+    font-size: 0.75rem;
+  }
+  /* The studio photo fills a square frame: no darker side bands around it. */
+  .cx-range__grid .cx-range__media .cx-art {
+    aspect-ratio: 1 / 1;
+    max-width: none;
+  }
+  .cx-range__grid .cx-range__media .cx-art > img {
+    object-fit: cover;
+  }
+  .cx-range__grid .cx-range__media .cx-art > .cx-art__fill {
+    display: none;
+  }
+
+  /* ---------- Seasonal offers: a swiped row instead of one banner per screen ----------
+     Banners stay uncropped (natural aspect ratio); only their width changes. */
+  .cx-campaigns__grid {
+    grid-auto-flow: column;
+    grid-auto-columns: 84%;
+    gap: 12px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    align-items: start;
+  }
+  .cx-campaigns__grid::-webkit-scrollbar {
+    display: none;
+  }
+  .cx-campaigns__grid > * {
+    scroll-snap-align: start;
+  }
+  /* A single banner keeps the full width. */
+  .cx-campaigns__grid > :only-child {
+    grid-column: 1 / -1;
+  }
+
+  /* ---------- Customer videos: smaller portrait cards, almost two in view ---------- */
+  /* .hv prefix: homeVideos.css may load after this file. */
+  .hv .hv__slot {
+    flex-basis: 58%;
+  }
+
+  /* ---------- Why CELIBERY: compact rows ---------- */
+  .cx-why__tile {
+    padding: 16px;
+    column-gap: 12px;
+    row-gap: 6px;
+  }
+  .cx-why__icon {
+    width: 40px;
+    height: 40px;
+  }
+  .cx-why__icon .icon {
+    width: 20px;
+    height: 20px;
+  }
+  .cx-why__tile h3 {
+    font-size: 1.0625rem;
+  }
+  .cx-why__tile p {
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+}
