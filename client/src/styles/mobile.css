@@ -67,28 +67,7 @@
     display: none;
   }
 
-  /* ---------- Seasonal offers: a swiped row instead of one banner per screen ----------
-     Banners stay uncropped (natural aspect ratio); only their width changes. */
-  .cx-campaigns__grid {
-    grid-auto-flow: column;
-    grid-auto-columns: 84%;
-    gap: 12px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-    align-items: start;
-  }
-  .cx-campaigns__grid::-webkit-scrollbar {
-    display: none;
-  }
-  .cx-campaigns__grid > * {
-    scroll-snap-align: start;
-  }
-  /* A single banner keeps the full width. */
-  .cx-campaigns__grid > :only-child {
-    grid-column: 1 / -1;
-  }
+  /* Seasonal offers keep their original stacked, full-width banners (client preference, 28 Nov 2026). */
 
   /* ---------- Customer videos: smaller portrait cards, almost two in view ---------- */
   /* .hv prefix: homeVideos.css may load after this file. */
