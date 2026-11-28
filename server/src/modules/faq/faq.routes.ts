@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from 'express';
 import { audit } from '../../lib/audit';
 import { notFound } from '../../lib/errors';
 import { ah, ok } from '../../lib/http';
+import { cached } from '../../lib/public-cache';
 import { requirePermission } from '../../middleware/auth';
 import { q, validate } from '../../middleware/validate';
 import { Faq, Settings, getSettings } from '../../models';
@@ -22,7 +23,8 @@ import * as svc from './faq.service';
 /** Public: the dedicated FAQ page (published content only). Revalidated on every load (ETag). */
 export async function publicFaq(_req: Request, res: Response) {
   res.set('Cache-Control', 'no-cache');
-  return ok(res, await svc.publicFaqPage());
+  // Public cache: every FAQ edit (Admin → /api/admin/faq) clears it before the admin's save returns.
+  return ok(res, await cached('faq-page', svc.publicFaqPage));
 }
 
 /**

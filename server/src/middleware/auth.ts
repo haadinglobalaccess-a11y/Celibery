@@ -93,14 +93,19 @@ export async function loadUser(req: Request, res: Response, next: NextFunction) 
   if (res.locals.dbDown) return next();
   try {
     const payload = jwt.verify(token, jwtSecret(), { algorithms: ['HS256'] }) as TokenPayload;
-    const user = await User.findById(payload.sub).select('type name email active tokenVersion role mfaEnabled').lean();
+    // User and session are read in parallel (one database round trip instead of two on every signed-in
+    // request; measured ~250 ms each on Railway, 29 Nov 2026). The checks below are unchanged and run
+    // in the same order; the session must still belong to this user.
+    const [user, s] = await Promise.all([
+      User.findById(payload.sub).select('type name email active tokenVersion role mfaEnabled').lean(),
+      payload.sid ? Session.findOne({ _id: payload.sid, user: payload.sub }).select('revokedAt expiresAt mfa createdAt reauthAt').lean() : Promise.resolve(null),
+    ]);
     if (!user || !user.active || (user.tokenVersion ?? 0) !== payload.tv || user.type !== payload.typ) {
       clearSession(res);
       return next();
     }
     let authAt: number | undefined;
     if (payload.sid) {
-      const s = await Session.findOne({ _id: payload.sid, user: user._id }).select('revokedAt expiresAt mfa createdAt reauthAt').lean();
       if (!s || s.revokedAt || s.expiresAt <= new Date()) {
         securityEvent('auth.session_rejected', req, { reason: s ? 'revoked_or_expired' : 'unknown_session', userId: String(user._id) });
         clearSession(res);

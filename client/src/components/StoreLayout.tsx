@@ -12,7 +12,9 @@ function Shell() {
   useLuxuryHeadings();
   const { t } = useI18n();
   const { pathname } = useLocation();
-  const { data: home } = useCached<HomeData>('/api/home');
+  // Same device snapshot as the homepage: the sample-data notice is in place from the first paint
+  // instead of pushing the page down when /api/home returns.
+  const { data: home } = useCached<HomeData>('/api/home', { snapshot: 'home' });
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [pathname]);
