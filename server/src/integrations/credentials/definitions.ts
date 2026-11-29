@@ -27,7 +27,7 @@ export const EMAIL_RX = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 export type IntegrationDef = {
   key: IntegrationKey;
   label: string;
-  kind: 'payment' | 'shipping' | 'notification' | 'storage';
+  kind: 'payment' | 'shipping' | 'notification' | 'storage' | 'ai';
   fields: FieldDef[];
   /** Whether the server can test the credentials against the provider's API. */
   verifiable: boolean;
@@ -46,7 +46,7 @@ export type IntegrationDef = {
   verifyFields?: string[];
 };
 
-export const INTEGRATION_KEYS = ['moyasar', 'tabby', 'imile', 'smtp', 'resend', 'whatsapp', 's3'] as const;
+export const INTEGRATION_KEYS = ['moyasar', 'tabby', 'imile', 'smtp', 'resend', 'whatsapp', 's3', 'gemini', 'openai'] as const;
 export type IntegrationKey = (typeof INTEGRATION_KEYS)[number];
 
 export const INTEGRATIONS: Record<IntegrationKey, IntegrationDef> = {
@@ -180,6 +180,39 @@ export const INTEGRATIONS: Record<IntegrationKey, IntegrationDef> = {
       { key: 'secretAccessKey', label: 'Secret access key', secret: true, required: true, maxLength: 128 },
     ],
   },
+  /**
+   * AI Store Manager providers (modules/ai). Managed only here — never in source code or .env — so an
+   * expired key can be replaced from the dashboard. The key is encrypted at rest like every other
+   * secret and only the server ever calls the provider.
+   */
+  gemini: {
+    key: 'gemini',
+    label: 'Google Gemini (AI Store Manager)',
+    kind: 'ai',
+    verifiable: true,
+    inUse: true,
+    singleMode: true,
+    docsUrl: 'https://ai.google.dev/gemini-api/docs/api-key',
+    verifyFields: ['apiKey', 'model'],
+    fields: [
+      { key: 'apiKey', label: 'Gemini API key', secret: true, required: true, hint: 'Google AI Studio → Get API key (starts with AIza)', maxLength: 200 },
+      { key: 'model', label: 'Model', secret: false, required: false, hint: 'Default gemini-2.5-flash. The model must support function calling.', maxLength: 80 },
+    ],
+  },
+  openai: {
+    key: 'openai',
+    label: 'OpenAI (AI Store Manager)',
+    kind: 'ai',
+    verifiable: true,
+    inUse: true,
+    singleMode: true,
+    docsUrl: 'https://platform.openai.com/api-keys',
+    verifyFields: ['apiKey', 'model'],
+    fields: [
+      { key: 'apiKey', label: 'OpenAI API key', secret: true, required: true, hint: 'platform.openai.com → API keys (starts with sk-)', maxLength: 300 },
+      { key: 'model', label: 'Model', secret: false, required: false, hint: 'Default gpt-4o-mini. The model must support tool calling.', maxLength: 80 },
+    ],
+  },
 };
 
 export function isIntegrationKey(v: string): v is IntegrationKey {
@@ -209,6 +242,9 @@ export function validateFieldValue(integration: IntegrationKey, field: string, m
     if ((field === 'fromEmail' || field === 'replyTo') && !EMAIL_RX.test(value)) return `${def.label} must be a valid email address`;
     if (field === 'fromName' && /[<>"@]/.test(value)) return 'The display name cannot contain < > " or @';
   }
+  if (integration === 'gemini' && field === 'apiKey' && !/^AIza[A-Za-z0-9_-]{20,}$/.test(value)) return 'Gemini API keys start with AIza';
+  if (integration === 'openai' && field === 'apiKey' && !/^sk-[A-Za-z0-9_-]{20,}$/.test(value)) return 'OpenAI API keys start with sk-';
+  if ((integration === 'gemini' || integration === 'openai') && field === 'model' && !/^[A-Za-z0-9._:-]{2,80}$/.test(value)) return 'Model names use letters, numbers, dots, dashes and colons (e.g. gemini-2.5-flash or gpt-4o-mini)';
   if (integration === 's3' && field === 'accessKeyId' && !/^[A-Za-z0-9_-]{16,128}$/.test(value)) return 'Access key IDs are 16–128 letters and digits (e.g. AKIA… or a Cloudflare R2 key)';
   if (integration === 'whatsapp') {
     if (field === 'businessPhoneNumber' && !/^\+?\d{8,15}$/.test(value)) return 'Enter the number in international format, digits only, e.g. 966500000000';

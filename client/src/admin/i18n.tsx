@@ -14,6 +14,7 @@ const en = {
   // shell
   nav: {
     dashboard: 'Dashboard',
+    ai: 'AI Store Manager',
     orders: 'Orders',
     products: 'Products',
     categories: 'Categories',
@@ -337,6 +338,7 @@ type Dict = typeof en;
 const ar: Dict = {
   nav: {
     dashboard: 'لوحة التحكم',
+    ai: 'مدير المتجر الذكي',
     orders: 'الطلبات',
     products: 'المنتجات',
     categories: 'الفئات',

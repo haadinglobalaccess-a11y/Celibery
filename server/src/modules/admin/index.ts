@@ -14,6 +14,7 @@ import { adminOrderNotificationRoutes } from './order-notifications.routes';
 import { adminFaqRoutes } from '../faq/faq.routes';
 import { adminHomeVideoRoutes } from '../home-videos/home-video.routes';
 import { adminReviewRoutes } from '../reviews/review.routes';
+import { adminAiRoutes } from '../ai/ai.routes';
 
 /** All admin APIs require a staff session; each route additionally checks its permission. */
 export const adminRoutes = Router();
@@ -36,3 +37,4 @@ adminRoutes.use('/order-notifications', adminOrderNotificationRoutes);
 adminRoutes.use('/faq', adminFaqRoutes);
 adminRoutes.use('/home-videos', adminHomeVideoRoutes);
 adminRoutes.use('/reviews', adminReviewRoutes);
+adminRoutes.use('/ai', adminAiRoutes);

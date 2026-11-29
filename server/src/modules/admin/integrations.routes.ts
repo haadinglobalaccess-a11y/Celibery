@@ -17,6 +17,7 @@ import type { CredentialCheck } from '../../integrations/payments/types';
 import { decryptSecret } from '../../lib/secrets';
 import { IntegrationCredential, Notification, WITH_SECRETS } from '../../models';
 import { verifyS3 } from '../../integrations/storage';
+import { verifyAiCredentials } from '../ai/providers';
 import { limiter } from '../../middleware/security';
 
 /**
@@ -57,6 +58,8 @@ const verifiers: Partial<Record<IntegrationKey, (values: Record<string, string>)
   resend: (v) => verifyResend(v),
   whatsapp: (v) => verifyWhatsApp(v),
   s3: (v) => verifyS3(v),
+  gemini: (v) => verifyAiCredentials('gemini', v),
+  openai: (v) => verifyAiCredentials('openai', v),
 };
 
 const verifyLimiter = limiter(10 * 60_000, 30);
