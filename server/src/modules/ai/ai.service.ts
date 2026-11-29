@@ -15,29 +15,20 @@ import { audit } from '../../lib/audit';
 import { AppError, forbidden, notFound } from '../../lib/errors';
 import { logger } from '../../lib/logger';
 import type { AuthUser } from '../../middleware/auth';
-import { integration, loadIntegrations } from '../../integrations/credentials';
-import { AI_ACTION_TTL_MINUTES, AiConfig, AiConversation, AiPendingAction, AiUsage, AiUserDay } from '../../models';
-import { AI_PROVIDERS, AiProviderError, chat, DEFAULT_MODELS, scrubSecrets, type AiProviderKey, type ChatMessage, type ChatResult, type ToolSpec } from './providers';
+import { AI_ACTION_TTL_MINUTES, AiConfig, AiConversation, AiPendingAction, AiUserDay } from '../../models';
+import type { AiProviderKey, ChatMessage, ToolSpec } from './providers';
+import { callProvider, recordUsage, riyadhDay } from './engine';
 import { allowed, toolByName, toolSpecs, ToolError, type Block, type ToolContext } from './tools';
+
+export { providerStatus } from './engine';
 
 export const MAX_TOOL_STEPS = 6;
 /** Conversation turns sent back to the provider (older ones stay stored but are not resent). */
 export const HISTORY_MESSAGES = 12;
 
-const riyadhDay = (d = new Date()) => new Date(d.getTime() + 3 * 3600_000).toISOString().slice(0, 10);
-
 export async function getAiConfig() {
   const doc = await AiConfig.findOne({ key: 'ai' }).lean();
   return doc ?? { key: 'ai', enabled: false, primary: 'gemini' as const, fallback: '' as const, dailyLimitPerUser: 200, health: {} };
-}
-
-/** Readiness of each provider: switched on in Settings → AI, key stored, verified and decryptable. */
-export async function providerStatus() {
-  await loadIntegrations();
-  return AI_PROVIDERS.map((key) => {
-    const i = integration(key);
-    return { key, ready: i.enabled && i.configured && !i.error, enabled: i.enabled, configured: i.configured, model: i.values.model || DEFAULT_MODELS[key], error: i.error ?? null };
-  });
 }
 
 function systemPrompt(user: AuthUser, lang: 'ar' | 'en', tools: ToolSpec[]) {
@@ -67,48 +58,6 @@ function historyFor(messages: { role: string; text?: string | null; toolTrace?: 
       ? { role: 'user' as const, text: String(m.text ?? '') }
       : { role: 'assistant' as const, text: `${String(m.text ?? '')}${m.toolTrace?.length ? `\n(Data used: ${m.toolTrace.join('; ')})` : ''}`, toolCalls: [] },
   );
-}
-
-async function recordHealth(provider: AiProviderKey, ok: boolean, err?: AiProviderError) {
-  const set = ok
-    ? { [`health.${provider}.lastOkAt`]: new Date() }
-    : { [`health.${provider}.lastErrorAt`]: new Date(), [`health.${provider}.lastErrorKind`]: err?.kind ?? 'unavailable', [`health.${provider}.lastError`]: scrubSecrets(err?.message ?? 'error').slice(0, 300) };
-  await AiConfig.updateOne({ key: 'ai' }, { $set: set }, { upsert: true }).catch(() => undefined);
-}
-
-async function recordUsage(provider: string, r: { requests?: number; errors?: number; input?: number; output?: number; tools?: number }) {
-  await AiUsage.updateOne(
-    { day: riyadhDay(), provider },
-    { $inc: { requests: r.requests ?? 0, errors: r.errors ?? 0, inputTokens: r.input ?? 0, outputTokens: r.output ?? 0, toolCalls: r.tools ?? 0 } },
-    { upsert: true },
-  ).catch(() => undefined);
-}
-
-/** Tries the primary provider, then the fallback. Throws a 503 with every provider's reason when none answers. */
-async function callProvider(order: AiProviderKey[], req: Parameters<typeof chat>[2]): Promise<{ provider: AiProviderKey; result: ChatResult }> {
-  await loadIntegrations();
-  const reasons: string[] = [];
-  for (const provider of order) {
-    const i = integration(provider);
-    if (!i.enabled || !i.configured || i.error) {
-      reasons.push(`${provider}: ${i.error ? 'stored key cannot be read' : !i.configured ? 'no API key saved' : 'switched off'}`);
-      continue;
-    }
-    try {
-      const result = await chat(provider, { apiKey: i.values.apiKey, model: i.values.model }, req);
-      void recordHealth(provider, true);
-      void recordUsage(provider, { requests: 1, input: result.usage.input, output: result.usage.output });
-      return { provider, result };
-    } catch (e) {
-      const err = e instanceof AiProviderError ? e : new AiProviderError(provider, 'unavailable', null, String((e as Error)?.message ?? e));
-      void recordHealth(provider, false, err);
-      void recordUsage(provider, { requests: 1, errors: 1 });
-      logger.warn('AI provider call failed', { provider, kind: err.kind, status: err.httpStatus });
-      const why = { auth: 'API key rejected (invalid, expired or revoked) — replace it in Settings → AI', quota: 'quota or billing limit reached', unavailable: 'provider not reachable or timed out', bad_request: 'request refused (check the model name)' }[err.kind];
-      reasons.push(`${provider}: ${why}`);
-    }
-  }
-  throw new AppError(503, 'AI_PROVIDER_UNAVAILABLE', `The AI provider is not available. ${reasons.join(' · ') || 'No provider is configured.'}`, { reasons });
 }
 
 async function checkDailyLimit(userId: string, limit: number) {
@@ -148,7 +97,7 @@ export async function chatTurn(input: { user: AuthUser; req: Request; conversati
   let provider: AiProviderKey = order[0];
 
   for (let step = 0; step < MAX_TOOL_STEPS; step++) {
-    const r = await callProvider(order, { system, messages, tools });
+    const r = await callProvider(order, { system, messages, tools }, { assistant: 'admin' });
     provider = r.provider;
     messages.push({ role: 'assistant', text: r.result.text, toolCalls: r.result.toolCalls, raw: r.result.raw, provider });
     if (!r.result.toolCalls.length) {

@@ -201,6 +201,15 @@ export type PublicSettings = {
   checkoutRecovery?: { enabled: boolean };
   seo?: { title?: Localized; description?: Localized };
   announcement?: { enabled: boolean; text: Localized; link: string };
+  /** Storefront Customer Support assistant (Admin → Customer Support). */
+  supportChat?: {
+    enabled: boolean;
+    guestAccess: boolean;
+    welcome: Localized;
+    hours: Localized;
+    languages: string[];
+    channels: { whatsapp: boolean; email: boolean; tickets: boolean };
+  };
 };
 
 export type QuoteLine = {

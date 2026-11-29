@@ -6,6 +6,7 @@ import { useLuxuryHeadings } from '../lib/motion';
 import type { HomeData } from '../lib/types';
 import { Footer, WhatsAppFab } from './Footer';
 import { Header } from './Header';
+import { SupportLauncher } from './SupportLauncher';
 import { Spinner } from './ui';
 
 function Shell() {
@@ -39,6 +40,7 @@ function Shell() {
       </main>
       <Footer />
       <WhatsAppFab raised={isProduct} />
+      <SupportLauncher raised={isProduct} />
     </>
   );
 }

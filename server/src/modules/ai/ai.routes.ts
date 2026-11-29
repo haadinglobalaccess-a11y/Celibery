@@ -205,13 +205,42 @@ configRoutes.put(
   }),
 );
 
+/** Provider and model per provider for the storefront Customer Support assistant (separate from the admin assistant). */
+const supportProviderInput = z
+  .object({
+    primary: z.enum(['gemini', 'openai']),
+    fallback: z.enum(['', 'gemini', 'openai']).default(''),
+    models: z.object({ gemini: z.string().trim().regex(/^([A-Za-z0-9._:-]{2,80})?$/).default(''), openai: z.string().trim().regex(/^([A-Za-z0-9._:-]{2,80})?$/).default('') }),
+  })
+  .refine((c) => c.fallback !== c.primary, { message: 'The fallback must be a different provider', path: ['fallback'] });
+
+configRoutes.get(
+  '/support',
+  ah(async (_req, res) => {
+    const doc = await AiConfig.findOne({ key: 'ai' }).select('support').lean();
+    const s = doc?.support;
+    return ok(res, { primary: s?.primary ?? 'gemini', fallback: s?.fallback ?? '', models: { gemini: s?.models?.gemini ?? '', openai: s?.models?.openai ?? '' }, providers: await providerStatus() });
+  }),
+);
+
+configRoutes.put(
+  '/support',
+  validate(supportProviderInput),
+  ah(async (req, res) => {
+    const b = req.body as z.infer<typeof supportProviderInput>;
+    await AiConfig.updateOne({ key: 'ai' }, { $set: { 'support.primary': b.primary, 'support.fallback': b.fallback, 'support.models': b.models } }, { upsert: true });
+    await audit(req, 'ai_config', 'ai', 'support', `support primary=${b.primary} fallback=${b.fallback || 'none'} models=${JSON.stringify(b.models)}`);
+    return ok(res, { ...b, providers: await providerStatus() });
+  }),
+);
+
 configRoutes.get(
   '/usage',
   ah(async (_req, res) => {
     const since = new Date(Date.now() - 30 * 86_400_000 + 3 * 3600_000).toISOString().slice(0, 10);
     const rows = await AiUsage.find({ day: { $gte: since } }).sort({ day: 1 }).lean();
     const totals = Object.fromEntries(
-      AI_PROVIDERS.map((p) => {
+      AI_PROVIDERS.flatMap((p) => [p, `support:${p}`]).map((p) => {
         const mine = rows.filter((r) => r.provider === p);
         const sum = (k: string) => mine.reduce((a, r) => a + Number((r as Record<string, unknown>)[k] ?? 0), 0);
         return [p, { requests: sum('requests'), errors: sum('errors'), inputTokens: sum('inputTokens'), outputTokens: sum('outputTokens'), toolCalls: sum('toolCalls') }];
