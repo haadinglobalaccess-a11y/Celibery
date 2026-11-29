@@ -45,6 +45,7 @@ const FaqPage = lazy(loadFaq);
 const BlogList = lazy(() => loadBlog().then((m) => ({ default: m.BlogList })));
 const BlogPost = lazy(() => loadBlog().then((m) => ({ default: m.BlogPost })));
 const CustomerInfo = lazy(() => import('./pages/CustomerInfo'));
+const SupportTicketPage = lazy(() => import('./support/SupportTicketPage'));
 
 let prefetched = false;
 /** Downloads the secondary page chunks once the browser is idle after the first page load. */
@@ -122,6 +123,7 @@ export default function App() {
           <Route path="blog/:slug" element={<BlogPost />} />
           <Route path="about" element={<CustomerInfo mode="about" />} />
           <Route path="support" element={<CustomerInfo mode="support" />} />
+          <Route path="support/ticket" element={<SupportTicketPage />} />
           <Route path="contact" element={<CustomerInfo mode="contact" />} />
           <Route path="campaign/:slug" element={<CampaignPage />} />
           <Route path="account" element={<AccountLayout />}>

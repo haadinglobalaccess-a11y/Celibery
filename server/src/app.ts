@@ -31,6 +31,7 @@ import { publicReviewRoutes } from './modules/reviews/review.routes';
 import { orderRoutes } from './modules/orders/order.routes';
 import { draftRoutes } from './modules/checkout-drafts/draft.routes';
 import { paymentRoutes } from './modules/payments/payment.routes';
+import { supportRoutes } from './modules/support-ai/support.routes';
 import { metricsSnapshot, requestMetrics } from './lib/metrics';
 import { requestContext } from './lib/request-context';
 import { bumpPublicCacheVersion } from './lib/public-cache';
@@ -179,6 +180,8 @@ export function createApp(opts: { serveClient?: string } = {}): Express {
   app.use('/api', publicRestockRoutes);
   app.use('/api', draftRoutes);
   app.use('/api', orderRoutes);
+  // Storefront Customer Support assistant (public; separate from the admin assistant under /api/admin/ai).
+  app.use('/api', supportRoutes);
   app.use('/api/me', accountRoutes);
   app.use('/api/admin', invalidatePublicCacheOnAdminWrite, adminRoutes);
   app.use('/api', notFoundHandler);

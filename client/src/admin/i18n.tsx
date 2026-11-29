@@ -15,6 +15,7 @@ const en = {
   nav: {
     dashboard: 'Dashboard',
     ai: 'AI Store Manager',
+    support: 'Customer Support',
     orders: 'Orders',
     products: 'Products',
     categories: 'Categories',
@@ -339,6 +340,7 @@ const ar: Dict = {
   nav: {
     dashboard: 'لوحة التحكم',
     ai: 'مدير المتجر الذكي',
+    support: 'خدمة العملاء',
     orders: 'الطلبات',
     products: 'المنتجات',
     categories: 'الفئات',

@@ -33,11 +33,12 @@ import { Payments } from './pages/Payments';
 
 /** AI Store Manager: its own lazy chunk, loaded only when an admin opens it (never on the storefront). */
 const AIStoreManager = lazy(() => import('./ai/AIStoreManager'));
+const CustomerSupport = lazy(() => import('./support/CustomerSupport'));
 
 const MEDIA_PERMS = ['media:write', 'products:write', 'content:write'];
 const SETTINGS_PERMS = ['settings:write', 'business:write', 'payments:manage'];
 
-type NavKey = 'ai' | 'faq' | 'videos' | 'reviews' | 'payments' | 'dashboard' | 'orders' | 'checkouts' | 'products' | 'categories' | 'inventory' | 'customers' | 'returns' | 'discounts' | 'reports' | 'staff' | 'settings' | 'content' | 'media' | 'activity';
+type NavKey = 'ai' | 'support' | 'faq' | 'videos' | 'reviews' | 'payments' | 'dashboard' | 'orders' | 'checkouts' | 'products' | 'categories' | 'inventory' | 'customers' | 'returns' | 'discounts' | 'reports' | 'staff' | 'settings' | 'content' | 'media' | 'activity';
 type NavItem = { key: NavKey; to: string; icon: string; perm: string[]; badge?: 'pending' | 'lowStock' };
 
 /** Spec §7 navigation order; existing website-management pages are kept in a second group. */
@@ -50,6 +51,8 @@ const NAV: NavItem[] = [
   { key: 'categories', to: '/admin/categories', icon: 'categories', perm: ['categories:write'] },
   { key: 'inventory', to: '/admin/inventory', icon: 'inventory', perm: ['inventory:read'], badge: 'lowStock' },
   { key: 'customers', to: '/admin/customers', icon: 'customers', perm: ['customers:read'] },
+  // /admin/customer-support (not /admin/support: the storefront route /:lang/support would outrank /admin/*)
+  { key: 'support', to: '/admin/customer-support', icon: 'support', perm: ['customers:read'] },
   { key: 'returns', to: '/admin/returns', icon: 'returns', perm: ['orders:read'] },
   { key: 'discounts', to: '/admin/discounts', icon: 'discounts', perm: ['discounts:read'] },
   { key: 'payments', to: '/admin/payments', icon: 'card', perm: ['payments:manage', 'orders:read'] },
@@ -576,6 +579,7 @@ function Shell({ lang, setLang }: { lang: AdminLang; setLang: (l: AdminLang) => 
           <Routes>
             <Route index element={can('overview:read') ? <Overview /> : first ? <Navigate to={first.to} replace /> : <Forbidden />} />
             <Route path="ai" element={guard(['reports:read', 'orders:read', 'products:read'], <Suspense fallback={<Spinner />}><AIStoreManager /></Suspense>)} />
+            <Route path="customer-support" element={guard('customers:read', <Suspense fallback={<Spinner />}><CustomerSupport perms={perms} /></Suspense>)} />
             <Route path="orders" element={guard('orders:read', <Orders />)} />
             <Route path="orders/:id" element={guard('orders:read', <OrderDetail perms={perms} />)} />
             <Route path="checkouts" element={guard('orders:read', en(<AbandonedCheckouts />))} />

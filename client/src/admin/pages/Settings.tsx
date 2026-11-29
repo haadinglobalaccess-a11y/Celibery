@@ -6,7 +6,7 @@ import type { Localized } from '../../lib/types';
 import { useToast } from '../../state/toast';
 import { AHead, Card, dt, ErrorBox, F, LocInput, Modal, Tabs, toSarInput, usePerms } from '../kit';
 import { MediaField } from '../media';
-import { AiSettingsPanel } from '../ai/AiSettings';
+import { AiSettingsPanel, SupportAiProviderPanel } from '../ai/AiSettings';
 
 /**
  * Admin → Settings. Every business configuration the client may need to change lives here, so
@@ -489,6 +489,7 @@ export function SettingsPage() {
       {tab === 'ai' && canPayments ? (
         <>
           <AiSettingsPanel refresh={aiNonce} />
+          <SupportAiProviderPanel refresh={aiNonce} />
           <Card title="AI provider API keys">
             <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
               Keys are encrypted on the server with the deployment secret CREDENTIALS_ENCRYPTION_KEY, shown here only masked, and never sent to browsers. To replace an expired key, enter the new one, run “Test connection”, then make sure the provider is enabled.

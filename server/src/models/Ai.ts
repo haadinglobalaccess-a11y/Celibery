@@ -28,6 +28,23 @@ const AiConfigSchema = new Schema(
       gemini: { type: ProviderHealthSchema, default: () => ({}) },
       openai: { type: ProviderHealthSchema, default: () => ({}) },
     },
+    /** Storefront Customer Support assistant (modules/support-ai) — independent switch, providers and limits. */
+    support: {
+      enabled: { type: Boolean, default: false },
+      /** Guests may chat without signing in (order details always need verification or sign-in). */
+      guestAccess: { type: Boolean, default: true },
+      primary: { type: String, enum: ['gemini', 'openai'], default: 'gemini' },
+      fallback: { type: String, enum: ['', 'gemini', 'openai'], default: '' },
+      /** Model per provider for this assistant; empty = the model saved with the provider key. */
+      models: { gemini: { type: String, default: '' }, openai: { type: String, default: '' } },
+      welcome: { ar: { type: String, default: '' }, en: { type: String, default: '' } },
+      hours: { ar: { type: String, default: '' }, en: { type: String, default: '' } },
+      languages: { type: [String], default: ['ar', 'en', 'ur', 'hi'] },
+      channels: { whatsapp: { type: Boolean, default: true }, email: { type: Boolean, default: true }, tickets: { type: Boolean, default: true } },
+      /** Messages per conversation per day and per minute (per visitor IP). */
+      dailyLimitPerConversation: { type: Number, default: 60, min: 1, max: 1000 },
+      perMinute: { type: Number, default: 8, min: 1, max: 60 },
+    },
     updatedBy: { type: String, default: '' },
   },
   { timestamps: true },

@@ -1142,6 +1142,44 @@ details.acc > div {
   }
 }
 
+/* AI support launcher (panel styles: support/support.css, lazy). Stacks above the WhatsApp button. */
+.sc-fab {
+  --sc-base: calc(var(--s-5) + env(safe-area-inset-bottom));
+  position: fixed;
+  bottom: var(--sc-base);
+  inset-inline-end: var(--s-5);
+  z-index: 45;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 0;
+  cursor: pointer;
+  background: var(--brand-midnight, #0b1624);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  /* Turquoise brand ring: visible on the dark hero and on light pages alike. */
+  box-shadow: 0 0 0 2px var(--brand-turquoise, #19c3c8), var(--shadow-lg);
+  transition: transform var(--dur) var(--ease);
+}
+.sc-fab[hidden] {
+  display: none;
+}
+.sc-fab:hover {
+  transform: scale(1.06);
+}
+.sc-fab--stacked {
+  bottom: calc(var(--sc-base) + 68px);
+}
+.sc-fab--raised {
+  --sc-base: calc(96px + env(safe-area-inset-bottom));
+}
+@media (min-width: 960px) {
+  .sc-fab--raised {
+    --sc-base: calc(var(--s-5) + env(safe-area-inset-bottom));
+  }
+}
+
 /* Policy pages */
 .prose {
   max-width: 760px;

@@ -155,3 +155,10 @@ restore into a separate cluster before launch; media in S3 should use bucket ver
   tested with "Test connection" and switched on there. An expired key is replaced in the same place — no redeploy.
 - The assistant is **off** after deployment until a Super Administrator enables it.
 - Details, security model and tests: `production-audit/19_AI_STORE_MANAGER.md`.
+
+## Customer Support AI (storefront chat)
+
+- No environment variables of its own; it uses the same encrypted Gemini / OpenAI keys with its own
+  provider/model choice (Settings → AI → Customer Support assistant).
+- **Off** after deployment. Switch it on in **Admin → Customer Support → Chatbot settings**.
+- Details, security model and tests: `production-audit/20_CUSTOMER_SUPPORT_AI.md`.

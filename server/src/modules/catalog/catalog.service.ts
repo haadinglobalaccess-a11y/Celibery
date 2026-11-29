@@ -2,7 +2,7 @@ import type { FilterQuery, Types } from 'mongoose';
 import { escapeRegex } from '../../lib/http';
 import { notFound } from '../../lib/errors';
 import { cleanLocLine, cleanLocRich } from '../../lib/text';
-import { Banner, Campaign, Category, Discount, Order, Product, ProductCollection, Review, getSettings, type ProductDoc } from '../../models';
+import { AiConfig, Banner, Campaign, Category, Discount, Order, Product, ProductCollection, Review, getSettings, type ProductDoc } from '../../models';
 import { DEFAULT_PRODUCT_TRUST } from '../../models/Settings';
 import type { ProductListQuery } from './catalog.schemas';
 import { availablePaymentMethods } from '../payments/payment.service';
@@ -473,6 +473,21 @@ async function loadPublicSettings() {
     announcement: s?.announcement ?? { enabled: true, text: { ar: '', en: '' }, link: '' },
     // Product page trust benefits (Admin → Website content → Product page trust); visible ones, in order.
     productTrust: ((s as { productTrust?: unknown[] } | null)?.productTrust ?? DEFAULT_PRODUCT_TRUST).filter((x) => (x as { visible?: boolean }).visible !== false),
+    supportChat: await supportChatPublic(s?.business),
+  };
+}
+
+/** Storefront chat launcher settings (modules/support-ai): only what visitors may know. Admin changes clear the public cache. */
+async function supportChatPublic(business: { whatsappNumber?: string | null; email?: string | null } | null | undefined) {
+  const doc = await AiConfig.findOne({ key: 'ai' }).select('support').lean();
+  const s = doc?.support;
+  return {
+    enabled: Boolean(s?.enabled),
+    guestAccess: s?.guestAccess !== false,
+    welcome: { ar: s?.welcome?.ar ?? '', en: s?.welcome?.en ?? '' },
+    hours: { ar: s?.hours?.ar ?? '', en: s?.hours?.en ?? '' },
+    languages: s?.languages?.length ? s.languages : ['ar', 'en', 'ur', 'hi'],
+    channels: { whatsapp: Boolean(s?.channels?.whatsapp !== false && business?.whatsappNumber), email: Boolean(s?.channels?.email !== false && business?.email), tickets: s?.channels?.tickets !== false },
   };
 }
 
