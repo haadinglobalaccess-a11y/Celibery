@@ -6,6 +6,7 @@ import type { Localized } from '../../lib/types';
 import { useToast } from '../../state/toast';
 import { AHead, Card, dt, ErrorBox, F, LocInput, Modal, Tabs, toSarInput, usePerms } from '../kit';
 import { MediaField } from '../media';
+import { AiSettingsPanel } from '../ai/AiSettings';
 
 /**
  * Admin → Settings. Every business configuration the client may need to change lives here, so
@@ -21,7 +22,7 @@ type ChannelStatus = { status: 'not_configured' | 'configured' | 'failed'; messa
 type Diagnostics = { cardGateway: string; sandboxAllowed: boolean; emailConfigured: boolean; whatsappConfigured: boolean; email?: ChannelStatus; whatsapp?: ChannelStatus };
 type Hosting = { appRegion: string; databaseRegion: string; mediaRegion: string; mediaStorage: { provider: string; uploadsEnabled: boolean; reason: string; maxImageMb: number; maxVideoMb: number; publicBaseUrl: string } };
 
-type TabKey = 'store' | 'legal' | 'brand' | 'shipping' | 'cod' | 'orders' | 'payments' | 'notifications' | 'seo' | 'hosting';
+type TabKey = 'store' | 'legal' | 'brand' | 'shipping' | 'cod' | 'orders' | 'payments' | 'notifications' | 'seo' | 'ai' | 'hosting';
 
 const MONEY = ['deliveryFee', 'codFee', 'codMaxOrderTotal', 'codMinOrderTotal', 'freeDeliveryThreshold'];
 const emptyL: Localized = { ar: '', en: '' };
@@ -49,9 +50,15 @@ export function SettingsPage() {
           ['seo', 'SEO'],
         ] as [TabKey, string][])
       : []),
+    ...(canPayments ? ([['ai', 'AI Store Manager']] as [TabKey, string][]) : []),
     ['hosting', 'Hosting & data'],
   ];
-  const [tab, setTab] = useState<TabKey>(tabs[0][0]);
+  // ?tab=ai (linked from the AI Store Manager) opens that tab when this staff member has it.
+  const [tab, setTab] = useState<TabKey>(() => {
+    const wanted = new URLSearchParams(window.location.search).get('tab');
+    return tabs.find(([k]) => k === wanted)?.[0] ?? tabs[0][0];
+  });
+  const [aiNonce, setAiNonce] = useState(0);
   const [s, setS] = useState<AnySettings | null>(null);
   const [diag, setDiag] = useState<Diagnostics | null>(null);
   const [hosting, setHosting] = useState<Hosting | null>(null);
@@ -477,6 +484,18 @@ export function SettingsPage() {
             </label>
           </div>
         </Card>
+      ) : null}
+
+      {tab === 'ai' && canPayments ? (
+        <>
+          <AiSettingsPanel refresh={aiNonce} />
+          <Card title="AI provider API keys">
+            <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
+              Keys are encrypted on the server with the deployment secret CREDENTIALS_ENCRYPTION_KEY, shown here only masked, and never sent to browsers. To replace an expired key, enter the new one, run “Test connection”, then make sure the provider is enabled.
+            </p>
+            <Integrations only={['gemini', 'openai']} onChanged={() => setAiNonce((n) => n + 1)} />
+          </Card>
+        </>
       ) : null}
 
       {tab === 'hosting' && hosting ? (
@@ -1259,14 +1278,14 @@ function GatewayCard({ integration: i, canStore, production, onChanged }: { inte
 
       {i.inUse && i.singleMode ? (
         <div className="gateway__activate">
-          <strong>{i.kind === 'storage' ? 'Use for media uploads' : 'Use for sending'}</strong>
+          <strong>{i.kind === 'storage' ? 'Use for media uploads' : i.kind === 'ai' ? 'Use for the AI Store Manager' : 'Use for sending'}</strong>
           <span className="muted" style={{ fontSize: 13 }}>
             Enabling requires saved settings that passed “Test connection”.{' '}
-            {i.kind === 'storage' ? 'While enabled, this key replaces the one in the server environment; disabling falls back to it.' : 'While disabled, messages are not sent and are logged as skipped.'}
+            {i.kind === 'storage' ? 'While enabled, this key replaces the one in the server environment; disabling falls back to it.' : i.kind === 'ai' ? 'While disabled, the AI Store Manager does not use this provider (the fallback provider is used if one is set).' : 'While disabled, messages are not sent and are logged as skipped.'}
           </span>
           <div className="actions">
             {i.enabled ? (
-              <button className="btn btn--ghost btn--sm danger" disabled={Boolean(busy)} onClick={() => window.confirm(`Disable ${i.label}? Customers will stop receiving these messages.`) && requestActivate(false, 'live')}>
+              <button className="btn btn--ghost btn--sm danger" disabled={Boolean(busy)} onClick={() => window.confirm(i.kind === 'ai' ? `Disable ${i.label}? The AI Store Manager stops using it.` : `Disable ${i.label}? Customers will stop receiving these messages.`) && requestActivate(false, 'live')}>
                 Disable
               </button>
             ) : (

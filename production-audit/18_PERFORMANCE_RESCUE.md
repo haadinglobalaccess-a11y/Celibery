@@ -144,3 +144,29 @@ Mobile cold first visits stay network-bound: HTML, 146 KB of JS and the API data
   - `auth.ts`: parallel read;
   - `catalog.routes.ts`: `searchLimitIfUncached`;
   - `faq.routes.ts`: `cached(...)`.
+
+## 8. All pages: cached and prefetched catalogue data (29 Nov 2026, second pass)
+
+**Problem (live, measured).** Every page opened inside the app waited 0.55–1.4 s for its API data, including when coming back to a page seen a moment earlier, because `useApi` and the Shop listing kept nothing.
+
+**Change.**
+- `client/src/lib/swr.ts`: an in-memory stale-while-revalidate cache, for public catalogue paths only. Never `/me`, orders, checkout, admin or `/reviews/mine`.
+- `useApi` and the Shop listing read through it.
+- `client/src/lib/prefetch.ts`: a page's data is requested on link touch, focus or hover, and the shop and category listings shortly after the first page has loaded. Skipped with Data Saver or on 2G.
+
+**Live, in-app navigation, from "go to page" to "content rendered":**
+
+| Page | Mobile before → after (first / again) | Desktop before → after (first / again) |
+|---|---|---|
+| Shop | 1.44 / 0.89 s → **0.86 / 0.36 s** | 0.92 / 0.59 s → **0.10 / 0.06 s** |
+| Category | 0.82 / 1.27 s → **0.30 / 0.24 s** | 0.62 / 0.65 s → **0.04 / 0.04 s** |
+| Product | 0.94 / 0.74 s → 2.21* / **0.24 s** | 0.62 / 0.79 s → 0.69 / **0.04 s** |
+| FAQ | 0.91 / 0.67 s → 1.27* / **0.10 s** | 0.61 / 0.57 s → 0.56 / **0.02 s** |
+| Blog | 1.13 / 0.10 s → 1.27* / **0.09 s** | 1.00 / 0.03 s → 0.84 / **0.02 s** |
+| Policy | 0.79 / 0.71 s → 1.07* / **0.09 s** | 0.60 / 0.56 s → 0.56 / **0.02 s** |
+
+\* First visits to product, FAQ, blog and policy pages are not prefetched in this measurement. It navigates programmatically, without the touch or hover that starts the prefetch for a real visitor. The single-run network variance on slow 4G is large.
+
+**Regression.**
+- Typecheck and ESLint: clean.
+- Full E2E (desktop, mobile, tablet): **140 passed, 0 failed, 6 intentionally skipped**.

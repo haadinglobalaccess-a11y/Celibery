@@ -23,3 +23,4 @@ export * from './Faq';
 export * from './HomeVideo';
 export * from './Restock';
 export * from './Blog';
+export * from './Ai';

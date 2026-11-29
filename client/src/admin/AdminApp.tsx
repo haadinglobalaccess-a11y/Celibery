@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as RKeyboardEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as RKeyboardEvent, type ReactNode } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Logo } from '../components/Logo';
 import { Spinner } from '../components/ui';
@@ -31,15 +31,19 @@ import { HomeVideosAdmin } from './pages/HomeVideos';
 import { ReviewsModeration } from './pages/Reviews';
 import { Payments } from './pages/Payments';
 
+/** AI Store Manager: its own lazy chunk, loaded only when an admin opens it (never on the storefront). */
+const AIStoreManager = lazy(() => import('./ai/AIStoreManager'));
+
 const MEDIA_PERMS = ['media:write', 'products:write', 'content:write'];
 const SETTINGS_PERMS = ['settings:write', 'business:write', 'payments:manage'];
 
-type NavKey = 'faq' | 'videos' | 'reviews' | 'payments' | 'dashboard' | 'orders' | 'checkouts' | 'products' | 'categories' | 'inventory' | 'customers' | 'returns' | 'discounts' | 'reports' | 'staff' | 'settings' | 'content' | 'media' | 'activity';
+type NavKey = 'ai' | 'faq' | 'videos' | 'reviews' | 'payments' | 'dashboard' | 'orders' | 'checkouts' | 'products' | 'categories' | 'inventory' | 'customers' | 'returns' | 'discounts' | 'reports' | 'staff' | 'settings' | 'content' | 'media' | 'activity';
 type NavItem = { key: NavKey; to: string; icon: string; perm: string[]; badge?: 'pending' | 'lowStock' };
 
 /** Spec §7 navigation order; existing website-management pages are kept in a second group. */
 const NAV: NavItem[] = [
   { key: 'dashboard', to: '/admin', icon: 'dashboard', perm: ['overview:read'] },
+  { key: 'ai', to: '/admin/ai', icon: 'ai', perm: ['reports:read', 'orders:read', 'products:read'] },
   { key: 'orders', to: '/admin/orders', icon: 'orders', perm: ['orders:read'], badge: 'pending' },
   { key: 'checkouts', to: '/admin/checkouts', icon: 'checkouts', perm: ['orders:read'] },
   { key: 'products', to: '/admin/products', icon: 'products', perm: ['products:read'] },
@@ -571,6 +575,7 @@ function Shell({ lang, setLang }: { lang: AdminLang; setLang: (l: AdminLang) => 
         <main className="a-content" id="admin-main">
           <Routes>
             <Route index element={can('overview:read') ? <Overview /> : first ? <Navigate to={first.to} replace /> : <Forbidden />} />
+            <Route path="ai" element={guard(['reports:read', 'orders:read', 'products:read'], <Suspense fallback={<Spinner />}><AIStoreManager /></Suspense>)} />
             <Route path="orders" element={guard('orders:read', <Orders />)} />
             <Route path="orders/:id" element={guard('orders:read', <OrderDetail perms={perms} />)} />
             <Route path="checkouts" element={guard('orders:read', en(<AbandonedCheckouts />))} />

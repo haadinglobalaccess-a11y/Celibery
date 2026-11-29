@@ -147,3 +147,11 @@ volume, set `MEDIA_LOCAL_DIR` to its mount path and `ALLOW_LOCAL_MEDIA_STORAGE=t
 
 **Backups:** enable MongoDB Atlas continuous backup (or scheduled snapshots) on the production cluster and test a
 restore into a separate cluster before launch; media in S3 should use bucket versioning or a replication rule.
+
+## AI Store Manager
+
+- No environment variables of its own. Gemini / OpenAI API keys are entered by the Super Administrator in
+  **Admin → Settings → AI Store Manager**, stored encrypted with `CREDENTIALS_ENCRYPTION_KEY` (which must be set),
+  tested with "Test connection" and switched on there. An expired key is replaced in the same place — no redeploy.
+- The assistant is **off** after deployment until a Super Administrator enables it.
+- Details, security model and tests: `production-audit/19_AI_STORE_MANAGER.md`.
