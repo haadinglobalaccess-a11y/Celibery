@@ -5,6 +5,9 @@
  * Secret fields are encrypted at rest (see lib/secrets.ts), never returned by the API and only
  * shown masked. Public fields (publishable keys, merchant codes) are stored as plain text.
  */
+import { getProvider, MODEL_ID_RX } from '../../modules/ai/llm/registry';
+import { normaliseBaseUrl } from '../../modules/ai/llm/safe-url';
+
 export type Mode = 'test' | 'live';
 export const MODES: Mode[] = ['test', 'live'];
 
@@ -46,8 +49,27 @@ export type IntegrationDef = {
   verifyFields?: string[];
 };
 
-export const INTEGRATION_KEYS = ['moyasar', 'tabby', 'imile', 'smtp', 'resend', 'whatsapp', 's3', 'gemini', 'openai'] as const;
+export const INTEGRATION_KEYS = ['moyasar', 'tabby', 'imile', 'smtp', 'resend', 'whatsapp', 's3', 'gemini', 'openai', 'anthropic', 'openrouter', 'groq', 'custom'] as const;
+/** LLM providers (modules/ai/llm): same keys as the AI provider registry. */
+export const AI_INTEGRATION_KEYS = ['gemini', 'openai', 'anthropic', 'openrouter', 'groq', 'custom'] as const;
 export type IntegrationKey = (typeof INTEGRATION_KEYS)[number];
+
+function aiDef(key: (typeof AI_INTEGRATION_KEYS)[number], label: string, docsUrl: string, keyHint: string, modelHint: string): IntegrationDef {
+  return {
+    key,
+    label: `${label} (AI assistants)`,
+    kind: 'ai',
+    verifiable: true,
+    inUse: true,
+    singleMode: true,
+    docsUrl,
+    verifyFields: ['apiKey', 'model'],
+    fields: [
+      { key: 'apiKey', label: `${label} API key`, secret: true, required: true, hint: keyHint, maxLength: 1000 },
+      { key: 'model', label: 'Model', secret: false, required: false, hint: modelHint, maxLength: 120 },
+    ],
+  };
+}
 
 export const INTEGRATIONS: Record<IntegrationKey, IntegrationDef> = {
   moyasar: {
@@ -181,36 +203,23 @@ export const INTEGRATIONS: Record<IntegrationKey, IntegrationDef> = {
     ],
   },
   /**
-   * AI Store Manager providers (modules/ai). Managed only here — never in source code or .env — so an
-   * expired key can be replaced from the dashboard. The key is encrypted at rest like every other
-   * secret and only the server ever calls the provider.
+   * LLM providers for the AI assistants (modules/ai/llm). Managed only here — never in source code
+   * or .env — so a key can be replaced from the dashboard without a redeploy. Keys are encrypted at
+   * rest like every other secret, accepted in whatever format the provider issues (no prefix rules:
+   * the connection test asks the provider itself), and only the server ever calls the provider.
    */
-  gemini: {
-    key: 'gemini',
-    label: 'Google Gemini (AI Store Manager)',
-    kind: 'ai',
-    verifiable: true,
-    inUse: true,
-    singleMode: true,
-    docsUrl: 'https://ai.google.dev/gemini-api/docs/api-key',
-    verifyFields: ['apiKey', 'model'],
+  gemini: aiDef('gemini', 'Google Gemini', 'https://ai.google.dev/gemini-api/docs/api-key', 'Google AI Studio → Get API key. Paste it exactly as Google shows it.', 'Default gemini-2.5-flash. Must support function calling.'),
+  openai: aiDef('openai', 'OpenAI', 'https://platform.openai.com/api-keys', 'platform.openai.com → API keys (project or service-account key).', 'Default gpt-4o-mini. Must support tool calling.'),
+  anthropic: aiDef('anthropic', 'Anthropic Claude', 'https://platform.claude.com/settings/keys', 'Claude Console → API keys.', 'Default claude-opus-5-5.'),
+  openrouter: aiDef('openrouter', 'OpenRouter', 'https://openrouter.ai/keys', 'openrouter.ai → Keys.', 'provider/model, e.g. openai/gpt-4o-mini. Must support tool calling.'),
+  groq: aiDef('groq', 'Groq', 'https://console.groq.com/keys', 'console.groq.com → API Keys.', 'Default llama-3.3-70b-versatile. Must support tool use.'),
+  custom: {
+    ...aiDef('custom', 'Custom OpenAI-compatible API', '', 'The key issued by your endpoint (optional if it needs none).', 'Required: the model ID your endpoint serves. Must support tool calling.'),
+    verifyFields: ['apiKey', 'model', 'baseUrl'],
     fields: [
-      { key: 'apiKey', label: 'Gemini API key', secret: true, required: true, hint: 'Google AI Studio → Get API key (starts with AIza)', maxLength: 200 },
-      { key: 'model', label: 'Model', secret: false, required: false, hint: 'Default gemini-2.5-flash. The model must support function calling.', maxLength: 80 },
-    ],
-  },
-  openai: {
-    key: 'openai',
-    label: 'OpenAI (AI Store Manager)',
-    kind: 'ai',
-    verifiable: true,
-    inUse: true,
-    singleMode: true,
-    docsUrl: 'https://platform.openai.com/api-keys',
-    verifyFields: ['apiKey', 'model'],
-    fields: [
-      { key: 'apiKey', label: 'OpenAI API key', secret: true, required: true, hint: 'platform.openai.com → API keys (starts with sk-)', maxLength: 300 },
-      { key: 'model', label: 'Model', secret: false, required: false, hint: 'Default gpt-4o-mini. The model must support tool calling.', maxLength: 80 },
+      { key: 'baseUrl', label: 'Base URL', secret: false, required: true, hint: 'HTTPS endpoint that serves /chat/completions, e.g. https://api.example.com/v1', maxLength: 300 },
+      { key: 'apiKey', label: 'API key', secret: true, required: false, hint: 'The key issued by your endpoint (optional if it needs none).', maxLength: 1000 },
+      { key: 'model', label: 'Model', secret: false, required: true, hint: 'The model ID your endpoint serves. Must support tool calling.', maxLength: 120 },
     ],
   },
 };
@@ -242,9 +251,23 @@ export function validateFieldValue(integration: IntegrationKey, field: string, m
     if ((field === 'fromEmail' || field === 'replyTo') && !EMAIL_RX.test(value)) return `${def.label} must be a valid email address`;
     if (field === 'fromName' && /[<>"@]/.test(value)) return 'The display name cannot contain < > " or @';
   }
-  if (integration === 'gemini' && field === 'apiKey' && !/^AIza[A-Za-z0-9_-]{20,}$/.test(value)) return 'Gemini API keys start with AIza';
-  if (integration === 'openai' && field === 'apiKey' && !/^sk-[A-Za-z0-9_-]{20,}$/.test(value)) return 'OpenAI API keys start with sk-';
-  if ((integration === 'gemini' || integration === 'openai') && field === 'model' && !/^[A-Za-z0-9._:-]{2,80}$/.test(value)) return 'Model names use letters, numbers, dots, dashes and colons (e.g. gemini-2.5-flash or gpt-4o-mini)';
+  if ((AI_INTEGRATION_KEYS as readonly string[]).includes(integration)) {
+    // No prefix rules: providers change key formats (Google issues more than one). The key is
+    // checked by the provider itself in "Test connection"; here only obvious paste mistakes.
+    if (field === 'apiKey' && value.length < 8) return 'This is too short to be an API key — paste the full key';
+    if (field === 'model') {
+      if (!MODEL_ID_RX.test(value)) return 'Model IDs use letters, numbers and . _ : / @ - (e.g. gemini-2.5-flash, gpt-4o-mini, openai/gpt-4o-mini)';
+      const mismatch = getProvider(integration).modelMismatch?.(value);
+      if (mismatch) return mismatch;
+    }
+    if (field === 'baseUrl') {
+      try {
+        normaliseBaseUrl(value);
+      } catch (e) {
+        return (e as Error).message;
+      }
+    }
+  }
   if (integration === 's3' && field === 'accessKeyId' && !/^[A-Za-z0-9_-]{16,128}$/.test(value)) return 'Access key IDs are 16–128 letters and digits (e.g. AKIA… or a Cloudflare R2 key)';
   if (integration === 'whatsapp') {
     if (field === 'businessPhoneNumber' && !/^\+?\d{8,15}$/.test(value)) return 'Enter the number in international format, digits only, e.g. 966500000000';

@@ -27,9 +27,10 @@ test('switched off: the page explains it and Settings → AI shows the provider 
   await expect(page.getByRole('heading', { name: /AI Store Manager/ })).toBeVisible();
   await expect(page.getByText('The AI Store Manager is switched off.')).toBeVisible();
   await page.getByRole('link', { name: 'Open Settings → AI' }).click();
-  await expect(page.getByRole('heading', { name: 'AI provider API keys' })).toBeVisible();
-  await expect(page.getByText('Google Gemini (AI Store Manager)')).toBeVisible();
-  await expect(page.getByText('OpenAI (AI Store Manager)')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AI providers', exact: true })).toBeVisible();
+  for (const name of ['Google Gemini', 'OpenAI', 'Anthropic Claude', 'OpenRouter', 'Groq', 'Custom OpenAI-compatible API']) {
+    await expect(page.getByRole('region', { name, exact: true })).toBeVisible();
+  }
   await expect(page.getByText('AI Store Manager enabled')).toBeVisible();
 });
 
@@ -90,4 +91,43 @@ test('chat renders report blocks and a confirmation card that applies only on Co
   await expect(page.getByText('Price of DEMO-1 is now 120.00 SAR.')).toBeVisible();
   await expect(page.locator('.ai-action__state')).toHaveText('Done');
   expect(confirmed).toBe(true);
+});
+
+test('AI providers: a Gemini key in any format is saved masked, tested step by step, and never shown again', async ({ page }) => {
+  await login(page);
+  await page.goto('/admin/settings?tab=ai');
+  const card = page.getByRole('region', { name: 'Google Gemini', exact: true });
+  await card.getByRole('button', { name: /Configure|Edit/ }).click();
+  // A test value in a non-AIza format: the server must accept it (the old prefix rule refused it).
+  const key = 'AQ.Ab8RN6' + 'e2eTestValue'.repeat(4);
+  const input = card.getByLabel('Google Gemini API key');
+  await input.fill(key);
+  await expect(input).toHaveAttribute('type', 'password');
+  await card.getByRole('button', { name: 'Show' }).click();
+  await expect(input).toHaveAttribute('type', 'text');
+  await card.getByLabel('Google Gemini model').fill('gemini-2.5-flash');
+  await card.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(card.getByText(/key .*•+/)).toBeVisible();
+  await expect(input).toHaveValue('');
+  expect(await page.content()).not.toContain(key);
+  // The provider itself is not reachable from the test run: the test result is fixed in the browser.
+  await page.route('**/api/admin/ai/config/providers/gemini/test', (r) =>
+    r.fulfill({
+      json: {
+        ok: true,
+        data: {
+          result: { ok: false, model: 'gemini-2.5-flash', latencyMs: null, reply: null, errorKind: 'auth', models: null, steps: [
+            { step: 'config', label: 'Configuration', status: 'ok', message: 'Google Gemini, model gemini-2.5-flash' },
+            { step: 'auth', label: 'API key', status: 'failed', message: 'The provider rejected the API key (invalid, expired or revoked).', ms: 120 },
+          ] },
+          provider: null,
+        },
+      },
+    }),
+  );
+  await page.route('**/api/admin/ai/config/providers', (r) => r.continue());
+  await card.getByRole('button', { name: 'Test connection' }).click();
+  await expect(card.getByText('Connection test failed')).toBeVisible();
+  await expect(card.getByText('The provider rejected the API key (invalid, expired or revoked).')).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Enable' })).toBeDisabled();
 });

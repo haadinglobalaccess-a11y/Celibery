@@ -9,6 +9,7 @@ import { AiConfig, Product } from '../src/models';
 import { SUPPORT_TOOLS } from '../src/modules/support-ai/support.tools';
 import { TOOLS as ADMIN_TOOLS } from '../src/modules/ai/tools';
 import { address, client, contact, createCustomer, createStaff, uid, useDatabase } from './helpers';
+import { providerApi } from './ai-mocks';
 
 useDatabase();
 
@@ -55,7 +56,7 @@ const settings = (over: Record<string, unknown> = {}) => ({
 
 beforeAll(async () => {
   superAdmin = await createStaff('admin');
-  stubFetch(() => json({ name: 'models/x' }));
+  stubFetch((url) => providerApi(url, url.includes(':generateContent') ? 'POST' : 'GET') ?? json({}, 404));
   expect((await superAdmin.put('/api/admin/integrations/gemini/live/credentials').send({ values: { apiKey: GEMINI_KEY } })).status).toBe(200);
   expect((await superAdmin.post('/api/admin/integrations/gemini/live/verify')).body.data.check.ok).toBe(true);
   expect((await superAdmin.post('/api/admin/integrations/gemini/activate').send({ enabled: true, mode: 'live' })).status).toBe(200);
