@@ -107,7 +107,7 @@ test('AI providers: a Gemini key in any format is saved masked, tested step by s
   await expect(input).toHaveAttribute('type', 'text');
   await card.getByLabel('Google Gemini model').fill('gemini-2.5-flash');
   await card.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(card.getByText(/key .*•+/)).toBeVisible();
+  await expect(card.getByText(/API key — saved: •+/)).toBeVisible();
   await expect(input).toHaveValue('');
   expect(await page.content()).not.toContain(key);
   // The provider itself is not reachable from the test run: the test result is fixed in the browser.
