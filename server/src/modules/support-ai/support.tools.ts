@@ -10,7 +10,10 @@
  * No tool can change products, prices, stock, orders or settings, or read revenue or other customers.
  */
 import { z } from 'zod';
+import type { Options } from 'express-rate-limit';
 import { escapeRegex } from '../../lib/http';
+import { MongoRateLimitStore } from '../../lib/rate-limit-store';
+import { securityEvent } from '../../lib/security-log';
 import { cleanLocLine, cleanLocRich } from '../../lib/text';
 import { normalizeSaudiPhone } from '../../integrations/notifications';
 import { Category, Order, Page, Product, getSettings } from '../../models';
@@ -34,6 +37,8 @@ export type SupportContext = {
   /** From the verified session only. */
   customerId?: string;
   lang: 'ar' | 'en';
+  /** Visitor IP (req.ip): failed order verifications are also capped per IP across conversations. */
+  ip?: string;
   /** Failed guest order verifications so far in this conversation. */
   verifyFailures: number;
   onVerifyFailure: () => Promise<void>;
@@ -46,6 +51,14 @@ type SupportTool<A> = { name: string; description: string; parameters: JsonSchem
 export class SupportToolError extends Error {}
 
 const MAX_VERIFY_FAILURES = 5;
+/**
+ * The per-conversation cap alone is bypassed by starting a new conversation, which would make the
+ * chat a faster order-number/contact oracle than GET /orders/track (30 per 15 min per IP). Failed
+ * checks are therefore also counted per visitor IP in the shared rate-limit store.
+ */
+const MAX_VERIFY_FAILURES_PER_IP = 10;
+const verifyFailuresByIp = new MongoRateLimitStore('rl:support-verify');
+verifyFailuresByIp.init({ windowMs: 60 * 60_000 } as Options);
 const toSar = (h: number | null | undefined) => Math.round(Number(h ?? 0)) / 100;
 type Loc = { ar?: string | null; en?: string | null } | null | undefined;
 const L = (l: Loc, lang: 'ar' | 'en') => (lang === 'ar' ? l?.ar || l?.en : l?.en || l?.ar) || '';
@@ -387,11 +400,17 @@ const trackOrder: SupportTool<z.infer<typeof trackSchema>> = {
   guestOnly: true,
   async run(a, ctx) {
     if (ctx.verifyFailures >= MAX_VERIFY_FAILURES) throw new SupportToolError('Too many unsuccessful order checks in this conversation. The customer can sign in, use the order page link from their confirmation email, or ask for human support.');
+    const ipKey = ctx.ip || 'unknown';
+    if (((await verifyFailuresByIp.get(ipKey))?.totalHits ?? 0) >= MAX_VERIFY_FAILURES_PER_IP) {
+      securityEvent('support.verify_limited', null, { ip: ipKey });
+      throw new SupportToolError('Too many unsuccessful order checks. The customer can sign in, use the order page link from their confirmation email, or ask for human support.');
+    }
     if (!a.email && !a.phone) throw new SupportToolError('Ask the customer for the email address or phone number used for the order.');
     const o = await Order.findOne({ orderNumber: a.orderNumber }).select(ORDER_FIELDS).lean<OrderLean & { contact?: { email?: string; phone?: string } }>();
     const ok = Boolean(o && ((a.email && o.contact?.email && a.email === String(o.contact.email).toLowerCase()) || (a.phone && o.contact?.phone && normalizeSaudiPhone(a.phone) === normalizeSaudiPhone(o.contact.phone))));
     if (!o || !ok) {
       await ctx.onVerifyFailure();
+      await verifyFailuresByIp.increment(ipKey);
       // Same answer whether the order does not exist or the contact does not match (no enumeration).
       throw new SupportToolError('The order number and email/phone do not match our records. Ask the customer to check them.');
     }

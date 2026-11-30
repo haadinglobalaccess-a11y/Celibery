@@ -36,7 +36,9 @@ export type SecurityEvent =
   | 'webhook.bad_signature'
   | 'cron.bad_secret'
   | 'metrics.bad_token'
-  | 'staff.privilege_blocked';
+  | 'staff.privilege_blocked'
+  | 'support.verify_limited'
+  | 'origin.direct_access';
 
 /** Masks the local part of an email address ("ab***@example.com") so logs stay useful but not a customer list. */
 export function maskEmail(email: string | undefined | null): string {

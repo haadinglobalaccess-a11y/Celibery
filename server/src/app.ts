@@ -69,6 +69,18 @@ export function createApp(opts: { serveClient?: string } = {}): Express {
   // client address and a forged X-Forwarded-For cannot dodge per-IP rate limits.
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
+  // Origin protection (ORIGIN_SHARED_SECRET): only traffic that came through the CDN/WAF is served.
+  // Health checks stay open for the host's own probes; they reveal nothing.
+  if (env.ORIGIN_SHARED_SECRET) {
+    const expected = env.ORIGIN_SHARED_SECRET;
+    app.use((req, res, next) => {
+      if (req.path === '/api/health' || req.path === '/api/health/live') return next();
+      if (safeEqual(req.get('x-origin-auth') ?? '', expected)) return next();
+      securityEvent('origin.direct_access', req);
+      res.status(403).json({ ok: false, error: { code: 'FORBIDDEN', message: 'Forbidden' } });
+    });
+  }
+
   // Content-Security-Policy (lib/csp.ts — the same policy is written into index.html at build time
   // and sent by Vercel for the static site). JSON API responses get an even stricter policy.
   const siteCsp = buildCsp({

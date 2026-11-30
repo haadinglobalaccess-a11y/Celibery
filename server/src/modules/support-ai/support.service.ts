@@ -7,6 +7,7 @@
  * staff powers exist. A conversation started by a customer can only be continued by that customer.
  */
 import type { Request } from 'express';
+import { env } from '../../config/env';
 import { AppError, notFound, unauthorized } from '../../lib/errors';
 import { logger } from '../../lib/logger';
 import { randomToken, safeEqual, sha256 } from '../../lib/tokens';
@@ -76,7 +77,7 @@ const customerOf = (req: Request) => (req.user?.type === 'customer' ? req.user.i
 
 function systemPrompt(lang: 'ar' | 'en', signedIn: { name: string } | null) {
   return [
-    'You are the CELIBERY Customer Support assistant on celibery.com — a Saudi consumer-electronics store (chargers, power banks, cables, headphones, car accessories). You help customers choose products and answer support questions.',
+    `You are the CELIBERY Customer Support assistant on ${new URL(env.PUBLIC_SITE_URL).host} — a Saudi consumer-electronics store (chargers, power banks, cables, headphones, car accessories). You help customers choose products and answer support questions.`,
     signedIn ? `The visitor is signed in as ${signedIn.name}. You can look up THEIR OWN orders with my_orders / get_my_order.` : 'The visitor is a guest. For an order, ask for the order number and the email or phone used for it, then call track_order. Never reveal anything about an order without that verification.',
     '',
     'RULES',
@@ -121,6 +122,7 @@ export async function supportChat(input: { req: Request; token?: string; message
   const convRef = conv;
   const ctx: SupportContext = {
     customerId,
+    ip: input.req.ip,
     lang: input.lang,
     verifyFailures: conv.verifyFailures ?? 0,
     onVerifyFailure: async () => {
