@@ -148,11 +148,24 @@ volume, set `MEDIA_LOCAL_DIR` to its mount path and `ALLOW_LOCAL_MEDIA_STORAGE=t
 **Backups:** enable MongoDB Atlas continuous backup (or scheduled snapshots) on the production cluster and test a
 restore into a separate cluster before launch; media in S3 should use bucket versioning or a replication rule.
 
+## AI providers (both assistants)
+
+- Supported: Google Gemini, OpenAI, Anthropic Claude, OpenRouter, Groq and any OpenAI-compatible API
+  (custom HTTPS base URL).
+- **No AI key environment variables** — none are read. Keys are entered by the Super Administrator in
+  **Admin → Settings → AI → AI providers**, stored encrypted with `CREDENTIALS_ENCRYPTION_KEY` (must be set;
+  rotate with `CREDENTIALS_ENCRYPTION_KEY_PREVIOUS`), shown only masked, tested with "Test connection"
+  (key → model → live test request) and then enabled. Replacing an expired key happens in the same place — no redeploy.
+- Keys are accepted in whatever format the provider issues (no prefix rules).
+- Choose the active and fallback provider per assistant, the fallback policy (default: only during
+  temporary outages), temperature, max tokens and timeout in Settings → AI.
+- `LLM_ALLOW_LOCAL_ENDPOINTS=1` (development only, ignored in production) allows `http://localhost`
+  for a local OpenAI-compatible model server.
+- Details: `production-audit/21_MULTI_LLM_PROVIDERS.md`.
+
 ## AI Store Manager
 
-- No environment variables of its own. Gemini / OpenAI API keys are entered by the Super Administrator in
-  **Admin → Settings → AI Store Manager**, stored encrypted with `CREDENTIALS_ENCRYPTION_KEY` (which must be set),
-  tested with "Test connection" and switched on there. An expired key is replaced in the same place — no redeploy.
+- Uses the providers above; it is switched on in Settings → AI.
 - The assistant is **off** after deployment until a Super Administrator enables it.
 - Details, security model and tests: `production-audit/19_AI_STORE_MANAGER.md`.
 

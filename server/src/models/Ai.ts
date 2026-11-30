@@ -1,8 +1,11 @@
 import { Schema, model, models, type InferSchemaType, type Model, type Types } from 'mongoose';
+import { AI_PROVIDERS } from '../modules/ai/llm/types';
+
+const PROVIDERS = [...AI_PROVIDERS];
 
 /**
- * AI Store Manager (modules/ai). Provider API keys are NOT here: they live encrypted in the
- * integration store (IntegrationCredential, providers "gemini" / "openai").
+ * AI assistants (modules/ai). Provider API keys are NOT here: they live encrypted in the
+ * integration store (IntegrationCredential, one record per provider key in AI_PROVIDERS).
  */
 
 /** One document (key "ai"): on/off, provider choice, limits, and the providers' last known health. */
@@ -19,24 +22,34 @@ const AiConfigSchema = new Schema(
   {
     key: { type: String, required: true, unique: true, default: 'ai' },
     enabled: { type: Boolean, default: false },
-    primary: { type: String, enum: ['gemini', 'openai'], default: 'gemini' },
+    primary: { type: String, enum: PROVIDERS, default: 'gemini' },
     /** Empty = no fallback. */
-    fallback: { type: String, enum: ['', 'gemini', 'openai'], default: '' },
+    fallback: { type: String, enum: ['', ...PROVIDERS], default: '' },
+    /**
+     * When the fallback provider may answer instead of the primary:
+     *  - outage: only for temporary failures (timeout, network, provider error, rate limit, exhausted quota);
+     *    a rejected key, missing permission or unknown model is reported, never silently switched;
+     *  - any_error: on every failure of the primary.
+     */
+    fallbackPolicy: { type: String, enum: ['outage', 'any_error'], default: 'outage' },
+    /** Generation settings for both assistants. */
+    generation: {
+      temperature: { type: Number, default: 0.2, min: 0, max: 2 },
+      maxOutputTokens: { type: Number, default: 2048, min: 256, max: 16_384 },
+      timeoutSeconds: { type: Number, default: 45, min: 10, max: 120 },
+    },
     /** Requests per staff member per day (0 = no limit). */
     dailyLimitPerUser: { type: Number, default: 200, min: 0, max: 10_000 },
-    health: {
-      gemini: { type: ProviderHealthSchema, default: () => ({}) },
-      openai: { type: ProviderHealthSchema, default: () => ({}) },
-    },
+    health: Object.fromEntries(PROVIDERS.map((k) => [k, { type: ProviderHealthSchema, default: () => ({}) }])) as Record<(typeof PROVIDERS)[number], { type: typeof ProviderHealthSchema; default: () => object }>,
     /** Storefront Customer Support assistant (modules/support-ai) — independent switch, providers and limits. */
     support: {
       enabled: { type: Boolean, default: false },
       /** Guests may chat without signing in (order details always need verification or sign-in). */
       guestAccess: { type: Boolean, default: true },
-      primary: { type: String, enum: ['gemini', 'openai'], default: 'gemini' },
-      fallback: { type: String, enum: ['', 'gemini', 'openai'], default: '' },
+      primary: { type: String, enum: PROVIDERS, default: 'gemini' },
+      fallback: { type: String, enum: ['', ...PROVIDERS], default: '' },
       /** Model per provider for this assistant; empty = the model saved with the provider key. */
-      models: { gemini: { type: String, default: '' }, openai: { type: String, default: '' } },
+      models: Object.fromEntries(PROVIDERS.map((k) => [k, { type: String, default: '' }])) as Record<(typeof PROVIDERS)[number], { type: StringConstructor; default: string }>,
       welcome: { ar: { type: String, default: '' }, en: { type: String, default: '' } },
       hours: { ar: { type: String, default: '' }, en: { type: String, default: '' } },
       languages: { type: [String], default: ['ar', 'en', 'ur', 'hi'] },

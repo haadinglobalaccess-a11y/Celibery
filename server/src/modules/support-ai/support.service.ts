@@ -23,7 +23,7 @@ export type SupportSettings = {
   guestAccess: boolean;
   primary: AiProviderKey;
   fallback: '' | AiProviderKey;
-  models: { gemini: string; openai: string };
+  models: Partial<Record<AiProviderKey, string>>;
   welcome: { ar: string; en: string };
   hours: { ar: string; en: string };
   languages: string[];
@@ -36,7 +36,7 @@ const DEFAULTS: SupportSettings = {
   guestAccess: true,
   primary: 'gemini',
   fallback: '',
-  models: { gemini: '', openai: '' },
+  models: {},
   welcome: { ar: '', en: '' },
   hours: { ar: '', en: '' },
   languages: ['ar', 'en', 'ur', 'hi'],

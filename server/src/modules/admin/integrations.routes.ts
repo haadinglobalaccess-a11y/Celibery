@@ -18,6 +18,7 @@ import { decryptSecret } from '../../lib/secrets';
 import { IntegrationCredential, Notification, WITH_SECRETS } from '../../models';
 import { verifyS3 } from '../../integrations/storage';
 import { verifyAiCredentials } from '../ai/providers';
+import { AI_INTEGRATION_KEYS } from '../../integrations/credentials/definitions';
 import { limiter } from '../../middleware/security';
 
 /**
@@ -42,7 +43,7 @@ const providerParam = z.object({ provider: z.string().refine(isIntegrationKey, '
 const modeParam = providerParam.extend({ mode: z.enum(['test', 'live']) });
 const credentialsInput = z.object({
   /** string = set/replace, null = remove, absent = unchanged */
-  values: z.record(z.string().max(64), z.string().trim().max(400).nullable()),
+  values: z.record(z.string().max(64), z.string().trim().max(2000).nullable()),
 });
 const activateInput = z.object({
   enabled: z.boolean(),
@@ -58,8 +59,8 @@ const verifiers: Partial<Record<IntegrationKey, (values: Record<string, string>)
   resend: (v) => verifyResend(v),
   whatsapp: (v) => verifyWhatsApp(v),
   s3: (v) => verifyS3(v),
-  gemini: (v) => verifyAiCredentials('gemini', v),
-  openai: (v) => verifyAiCredentials('openai', v),
+  // Every LLM provider: the full connection test (key accepted, model available, test request).
+  ...Object.fromEntries(AI_INTEGRATION_KEYS.map((k) => [k, (v: Record<string, string>) => verifyAiCredentials(k, v)])),
 };
 
 const verifyLimiter = limiter(10 * 60_000, 30);

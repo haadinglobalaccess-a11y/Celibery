@@ -13,6 +13,7 @@ import { AiProviderError, chat, scrubSecrets } from '../src/modules/ai/providers
 import { previousPeriod, resolvePeriod } from '../src/modules/ai/periods';
 import { invalidateIntegrations } from '../src/integrations/credentials';
 import { address, client, contact, createStaff, uid, useDatabase } from './helpers';
+import { providerApi } from './ai-mocks';
 
 useDatabase();
 
@@ -46,7 +47,7 @@ async function staffWithId(role: string) {
 
 /** Saves, verifies and switches on a provider key through the real admin integration routes. */
 async function configureProvider(admin: Awaited<ReturnType<typeof createStaff>>, provider: 'gemini' | 'openai', key: string) {
-  stubFetch(() => json({ name: 'models/x' }));
+  stubFetch((url, _b, init) => providerApi(url, init.method) ?? json({}, 404));
   const saved = await admin.put(`/api/admin/integrations/${provider}/live/credentials`).send({ values: { apiKey: key } });
   expect(saved.status).toBe(200);
   expect(JSON.stringify(saved.body)).not.toContain(key); // never returned
@@ -252,15 +253,40 @@ describe('confirmed actions', () => {
 });
 
 describe('provider failures', () => {
-  it('falls back to the second provider when the first key is rejected, and records why', async () => {
+  it('does not hide a rejected primary key behind the fallback unless the policy allows it, and records why', async () => {
     await configureProvider(superAdmin, 'openai', OPENAI_KEY);
     expect((await superAdmin.put('/api/admin/ai/config').send({ enabled: true, primary: 'gemini', fallback: 'openai', dailyLimitPerUser: 50 })).status).toBe(200);
-    stubFetch((url) => (url.includes('generativelanguage') ? json({ error: { message: 'API key expired', status: 'UNAUTHENTICATED' } }, 401) : json({ choices: [{ message: { content: 'Answer from OpenAI' } }] })));
+    const rejected = (url: string) => (url.includes('generativelanguage') ? json({ error: { message: 'API key expired', status: 'UNAUTHENTICATED' } }, 401) : json({ choices: [{ message: { content: 'Answer from OpenAI' } }] }));
+    // Default policy "outage": an invalid key is a configuration problem — reported, not silently switched.
+    stubFetch(rejected);
+    const blocked = await superAdmin.post('/api/admin/ai/chat').send({ message: 'hello', lang: 'en' });
+    expect(blocked.status).toBe(503);
+    expect(blocked.body.error.message).toContain('rejected the API key');
+    expect(blocked.body.error.message).toContain('Fallback not used');
+    const cfg = (await AiConfig.findOne({ key: 'ai' }).lean())!;
+    expect((cfg.health as { gemini: { lastErrorKind: string } }).gemini.lastErrorKind).toBe('auth');
+    // Policy "any_error": the fallback answers and the message records which provider served it.
+    expect((await superAdmin.put('/api/admin/ai/config').send({ enabled: true, primary: 'gemini', fallback: 'openai', dailyLimitPerUser: 50, fallbackPolicy: 'any_error' })).status).toBe(200);
+    stubFetch(rejected);
     const r = await superAdmin.post('/api/admin/ai/chat').send({ message: 'hello', lang: 'en' });
     expect(r.status).toBe(200);
     expect(r.body.data.message).toMatchObject({ text: 'Answer from OpenAI', provider: 'openai' });
-    const cfg = (await AiConfig.findOne({ key: 'ai' }).lean())!;
-    expect((cfg.health as { gemini: { lastErrorKind: string } }).gemini.lastErrorKind).toBe('auth');
+    await superAdmin.put('/api/admin/ai/config').send({ enabled: true, primary: 'gemini', fallback: 'openai', dailyLimitPerUser: 50, fallbackPolicy: 'outage' });
+  });
+
+  it('falls back on a temporary outage (after one retry) under the default policy', async () => {
+    let geminiCalls = 0;
+    stubFetch((url) => {
+      if (url.includes('generativelanguage')) {
+        geminiCalls++;
+        return json({ error: { message: 'The model is overloaded', status: 'UNAVAILABLE' } }, 503);
+      }
+      return json({ choices: [{ message: { content: 'OpenAI during outage' } }] });
+    });
+    const r = await superAdmin.post('/api/admin/ai/chat').send({ message: 'hello', lang: 'en' });
+    expect(r.status).toBe(200);
+    expect(r.body.data.message).toMatchObject({ provider: 'openai' });
+    expect(geminiCalls).toBe(2); // one safe retry, never more
   });
 
   it('reports a clear error when no provider answers, and when the assistant is switched off', async () => {

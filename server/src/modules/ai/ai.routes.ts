@@ -7,9 +7,9 @@
  *  - Conversations and proposed actions belong to the staff member who created them.
  *  - Confirming a high-risk action (cancel/return an order, archive a product) needs a recent password
  *    (+2FA) proof, like other high-impact admin operations.
- *  - Configuration (on/off, providers, limits) is restricted to payments:manage — the Super
- *    Administrator by default — with step-up re-authentication. API keys themselves are managed with
- *    the other encrypted integration credentials (/api/admin/integrations/gemini|openai/...).
+ *  - Configuration (on/off, providers, keys, models, fallback policy, limits) is restricted to
+ *    payments:manage — the Super Administrator by default — with step-up re-authentication for every
+ *    change. API keys are stored encrypted in the integration store (/config/providers/*).
  */
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
@@ -21,7 +21,8 @@ import { q, validate } from '../../middleware/validate';
 import { AiConfig, AiConversation, AiPendingAction, AiUsage } from '../../models';
 import { notFound } from '../../lib/errors';
 import { actionRisk, cancelAction, chatTurn, confirmAction, getAiConfig, providerStatus, publicAction } from './ai.service';
-import { AI_PROVIDERS } from './providers';
+import { AI_PROVIDERS, AiProviderError, describeError, isAiProvider, MODEL_ID_RX, providerMeta, type AiProviderKey } from './providers';
+import { listProviderModels, listProviders, removeProvider, saveProvider, setProviderEnabled, testProvider } from './llm/config.service';
 
 export const adminAiRoutes = Router();
 
@@ -166,26 +167,38 @@ adminAiRoutes.post(
 
 // ---- Configuration and usage (Super Administrator) ----------------------------------------------
 
+const providerEnum = z.enum(AI_PROVIDERS);
 const configInput = z
   .object({
     enabled: z.boolean(),
-    primary: z.enum(['gemini', 'openai']),
-    fallback: z.enum(['', 'gemini', 'openai']).default(''),
+    primary: providerEnum,
+    fallback: z.union([z.literal(''), providerEnum]).default(''),
     dailyLimitPerUser: z.number().int().min(0).max(10_000),
+    fallbackPolicy: z.enum(['outage', 'any_error']).optional(),
+    generation: z.object({ temperature: z.number().min(0).max(2), maxOutputTokens: z.number().int().min(256).max(16_384), timeoutSeconds: z.number().int().min(10).max(120) }).optional(),
   })
   .refine((c) => c.fallback !== c.primary, { message: 'The fallback must be a different provider', path: ['fallback'] });
+
+async function configView() {
+  const cfg = await getAiConfig();
+  const doc = await AiConfig.findOne({ key: 'ai' }).select('fallbackPolicy generation').lean();
+  return {
+    enabled: cfg.enabled,
+    primary: cfg.primary,
+    fallback: cfg.fallback || '',
+    dailyLimitPerUser: cfg.dailyLimitPerUser ?? 200,
+    fallbackPolicy: doc?.fallbackPolicy === 'any_error' ? 'any_error' : 'outage',
+    generation: { temperature: doc?.generation?.temperature ?? 0.2, maxOutputTokens: doc?.generation?.maxOutputTokens ?? 2048, timeoutSeconds: doc?.generation?.timeoutSeconds ?? 45 },
+    health: cfg.health ?? {},
+    providers: await providerStatus(),
+  };
+}
 
 const configRoutes = Router();
 configRoutes.use(requirePermission('payments:manage'));
 configRoutes.use(requireRecentAuthForWrites);
 
-configRoutes.get(
-  '/',
-  ah(async (_req, res) => {
-    const cfg = await getAiConfig();
-    return ok(res, { enabled: cfg.enabled, primary: cfg.primary, fallback: cfg.fallback || '', dailyLimitPerUser: cfg.dailyLimitPerUser ?? 200, health: cfg.health ?? {}, providers: await providerStatus() });
-  }),
-);
+configRoutes.get('/', ah(async (_req, res) => ok(res, await configView())));
 
 configRoutes.put(
   '/',
@@ -195,31 +208,41 @@ configRoutes.put(
     if (body.enabled) {
       const ready = (await providerStatus()).filter((p) => p.ready).map((p) => p.key);
       if (!ready.includes(body.primary)) {
-        return res.status(422).json({ ok: false, error: { code: 'PROVIDER_NOT_READY', message: `Save, test and switch on the ${body.primary === 'gemini' ? 'Gemini' : 'OpenAI'} key below before enabling the AI Store Manager with it.` } });
+        return res.status(422).json({ ok: false, error: { code: 'PROVIDER_NOT_READY', message: `Save, test and switch on the ${providerMeta(body.primary).label} key below before enabling the AI Store Manager with it.` } });
       }
     }
-    await AiConfig.updateOne({ key: 'ai' }, { $set: { ...body, updatedBy: req.user!.email } }, { upsert: true });
-    await audit(req, 'ai_config', 'ai', 'ai', `enabled=${body.enabled} primary=${body.primary} fallback=${body.fallback || 'none'} limit=${body.dailyLimitPerUser}`);
-    const cfg = await getAiConfig();
-    return ok(res, { enabled: cfg.enabled, primary: cfg.primary, fallback: cfg.fallback || '', dailyLimitPerUser: cfg.dailyLimitPerUser, health: cfg.health ?? {}, providers: await providerStatus() });
+    const { generation, fallbackPolicy, ...rest } = body;
+    const set: Record<string, unknown> = { ...rest, updatedBy: req.user!.email };
+    if (fallbackPolicy) set.fallbackPolicy = fallbackPolicy;
+    if (generation) set.generation = generation;
+    await AiConfig.updateOne({ key: 'ai' }, { $set: set }, { upsert: true });
+    await audit(req, 'ai_config', 'ai', 'ai', `enabled=${body.enabled} primary=${body.primary} fallback=${body.fallback || 'none'} policy=${fallbackPolicy ?? 'unchanged'} limit=${body.dailyLimitPerUser}`);
+    return ok(res, await configView());
   }),
 );
 
 /** Provider and model per provider for the storefront Customer Support assistant (separate from the admin assistant). */
+const modelField = z
+  .string()
+  .trim()
+  .max(120)
+  .refine((v) => v === '' || MODEL_ID_RX.test(v), 'Invalid model ID');
 const supportProviderInput = z
   .object({
-    primary: z.enum(['gemini', 'openai']),
-    fallback: z.enum(['', 'gemini', 'openai']).default(''),
-    models: z.object({ gemini: z.string().trim().regex(/^([A-Za-z0-9._:-]{2,80})?$/).default(''), openai: z.string().trim().regex(/^([A-Za-z0-9._:-]{2,80})?$/).default('') }),
+    primary: providerEnum,
+    fallback: z.union([z.literal(''), providerEnum]).default(''),
+    models: z.partialRecord(providerEnum, modelField).default({}),
   })
   .refine((c) => c.fallback !== c.primary, { message: 'The fallback must be a different provider', path: ['fallback'] });
+
+const supportModels = (m?: Partial<Record<string, string | null | undefined>> | null) => Object.fromEntries(AI_PROVIDERS.map((k) => [k, m?.[k] ?? ''])) as Record<AiProviderKey, string>;
 
 configRoutes.get(
   '/support',
   ah(async (_req, res) => {
     const doc = await AiConfig.findOne({ key: 'ai' }).select('support').lean();
     const s = doc?.support;
-    return ok(res, { primary: s?.primary ?? 'gemini', fallback: s?.fallback ?? '', models: { gemini: s?.models?.gemini ?? '', openai: s?.models?.openai ?? '' }, providers: await providerStatus() });
+    return ok(res, { primary: s?.primary ?? 'gemini', fallback: s?.fallback ?? '', models: supportModels(s?.models as Record<string, string> | undefined), providers: await providerStatus() });
   }),
 );
 
@@ -228,9 +251,84 @@ configRoutes.put(
   validate(supportProviderInput),
   ah(async (req, res) => {
     const b = req.body as z.infer<typeof supportProviderInput>;
-    await AiConfig.updateOne({ key: 'ai' }, { $set: { 'support.primary': b.primary, 'support.fallback': b.fallback, 'support.models': b.models } }, { upsert: true });
-    await audit(req, 'ai_config', 'ai', 'support', `support primary=${b.primary} fallback=${b.fallback || 'none'} models=${JSON.stringify(b.models)}`);
-    return ok(res, { ...b, providers: await providerStatus() });
+    const models = supportModels(b.models);
+    await AiConfig.updateOne({ key: 'ai' }, { $set: { 'support.primary': b.primary, 'support.fallback': b.fallback, 'support.models': models } }, { upsert: true });
+    await audit(req, 'ai_config', 'ai', 'support', `support primary=${b.primary} fallback=${b.fallback || 'none'}`);
+    return ok(res, { primary: b.primary, fallback: b.fallback, models, providers: await providerStatus() });
+  }),
+);
+
+// ---- Provider credentials, models and connection tests ------------------------------------------
+
+const providerParam = z.object({ provider: z.string().refine(isAiProvider, 'Unsupported AI provider') });
+const nullableField = (max: number) => z.string().trim().max(max).nullable().optional();
+const providerInput = z.object({ apiKey: nullableField(1000), model: nullableField(120), baseUrl: nullableField(300) }).strict();
+const providerTestLimiter = limiter(10 * 60_000, 30, 'ai-provider-test', { keyGenerator: (req) => `user:${req.user?.id ?? req.ip}` });
+const actorOf = (req: Request) => `${req.user!.name} <${req.user!.email}>`;
+
+configRoutes.get('/providers', ah(async (_req, res) => ok(res, await listProviders())));
+
+configRoutes.put(
+  '/providers/:provider',
+  validate(providerParam, 'params'),
+  validate(providerInput),
+  ah(async (req, res) => {
+    const key = req.params.provider as AiProviderKey;
+    const r = await saveProvider(key, req.body, actorOf(req));
+    // Never the key itself: only which fields changed.
+    await audit(req, 'credentials_update', 'integration', key, `AI provider: ${r.changedFields.map((f) => (f === 'apiKey' && !req.body.apiKey ? 'apiKey (removed)' : f)).join(', ') || 'no change'}`);
+    return ok(res, r);
+  }),
+);
+
+configRoutes.post(
+  '/providers/:provider/test',
+  providerTestLimiter,
+  validate(providerParam, 'params'),
+  validate(z.object({ model: z.string().trim().max(120).refine((v) => MODEL_ID_RX.test(v), 'Invalid model ID').optional() })),
+  ah(async (req, res) => {
+    const key = req.params.provider as AiProviderKey;
+    const r = await testProvider(key, req.body.model);
+    await audit(req, 'credentials_verify', 'integration', key, `AI provider test: ${r.result.ok ? 'ok' : `failed (${r.result.errorKind})`}`);
+    return ok(res, r);
+  }),
+);
+
+configRoutes.post(
+  '/providers/:provider/models',
+  providerTestLimiter,
+  validate(providerParam, 'params'),
+  ah(async (req, res) => {
+    try {
+      return ok(res, await listProviderModels(req.params.provider as AiProviderKey));
+    } catch (e) {
+      if (!(e instanceof AiProviderError)) throw e;
+      const d = describeError(e);
+      return res.status(422).json({ ok: false, error: { code: 'MODEL_LIST_FAILED', message: d.message, details: { kind: d.kind } } });
+    }
+  }),
+);
+
+configRoutes.post(
+  '/providers/:provider/enable',
+  validate(providerParam, 'params'),
+  validate(z.object({ enabled: z.boolean() })),
+  ah(async (req, res) => {
+    const key = req.params.provider as AiProviderKey;
+    const v = await setProviderEnabled(key, req.body.enabled, actorOf(req));
+    await audit(req, req.body.enabled ? 'integration_enable' : 'integration_disable', 'integration', key, 'AI provider');
+    return ok(res, v);
+  }),
+);
+
+configRoutes.delete(
+  '/providers/:provider',
+  validate(providerParam, 'params'),
+  ah(async (req, res) => {
+    const key = req.params.provider as AiProviderKey;
+    const r = await removeProvider(key);
+    await audit(req, 'credentials_remove', 'integration', key, 'AI provider configuration removed');
+    return ok(res, r);
   }),
 );
 
