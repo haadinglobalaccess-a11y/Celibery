@@ -219,6 +219,7 @@ export function Footer() {
                 <li><Link to={p('/page/warranty')}>{t.footer.warranty}</Link></li>
                 <li><Link to={p('/page/privacy')}>{t.footer.privacy}</Link></li>
                 <li><Link to={p('/page/terms')}>{t.footer.terms}</Link></li>
+                <li><Link to={p('/page/payment-security')}>{t.footer.paymentSecurity}</Link></li>
               </ul>
             </div>
           </div>
@@ -231,12 +232,17 @@ export function Footer() {
           <span>
             © {new Date().getFullYear()} {L(b?.legalName, lang) || L(b?.name, lang)} — {t.footer.rights}
           </span>
-          <span>
-            {t.footer.cr}: <span className="ltr">{b?.crNumber || t.footer.pending}</span>
-          </span>
-          <span>
-            {t.footer.vat}: <span className="ltr">{b?.vatNumber || t.footer.pending}</span>
-          </span>
+          {/* Shown once entered in Admin → Settings → Business & legal (never a placeholder on the live store). */}
+          {b?.crNumber ? (
+            <span>
+              {t.footer.cr}: <span className="ltr">{b.crNumber}</span>
+            </span>
+          ) : null}
+          {b?.vatNumber ? (
+            <span>
+              {t.footer.vat}: <span className="ltr">{b.vatNumber}</span>
+            </span>
+          ) : null}
           {b?.sbcVerified ? (
             b.sbcVerificationUrl ? (
               <a href={b.sbcVerificationUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>

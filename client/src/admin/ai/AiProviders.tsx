@@ -35,7 +35,7 @@ type Provider = {
   inUse: boolean;
 };
 type Step = { step: string; label: string; status: 'ok' | 'failed' | 'skipped' | 'warning'; message: string; ms?: number };
-type TestResult = { ok: boolean; model: string; steps: Step[]; latencyMs: number | null; reply: string | null; errorKind: string | null; models: string[] | null };
+type TestResult = { ok: boolean; model: string; steps: Step[]; latencyMs: number | null; reply: string | null; errorKind: string | null; models: string[] | null; recommendedModel?: string | null };
 
 const errText = (e: unknown) => {
   if (e instanceof ApiError) {
@@ -55,7 +55,7 @@ function statusOf(p: Provider): { label: string; cls: string } {
 
 const ICON: Record<Step['status'], string> = { ok: '✓', failed: '✕', skipped: '–', warning: '!' };
 
-function Steps({ result }: { result: TestResult }) {
+function Steps({ result, onUse, busy }: { result: TestResult; onUse?: (model: string) => void; busy?: boolean }) {
   return (
     <div className={`ai-test ${result.ok ? 'is-ok' : 'is-failed'}`} role="status">
       <strong>{result.ok ? `Connected — ${result.model} answered in ${result.latencyMs} ms` : 'Connection test failed'}</strong>
@@ -72,6 +72,11 @@ function Steps({ result }: { result: TestResult }) {
           </li>
         ))}
       </ol>
+      {!result.ok && result.recommendedModel && onUse ? (
+        <button type="button" className="btn btn--primary btn--sm" style={{ marginTop: 8 }} disabled={busy} onClick={() => onUse(result.recommendedModel!)}>
+          Use {result.recommendedModel} — save and test
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -133,6 +138,22 @@ function ProviderCard({ p, onChanged }: { p: Provider; onChanged: (p: Provider) 
       if (r.provider) onChanged(r.provider);
     });
 
+  /** One click from a failed test: save the model the server found working, then test the saved settings. */
+  const switchModel = (m: string) =>
+    run('save', async () => {
+      const r = await put<{ provider: Provider; test: TestResult | null }>(`/api/admin/ai/config/providers/${p.key}`, { model: m });
+      setModel(m);
+      onChanged(r.provider);
+      let t = r.test;
+      if (!t) {
+        const tr = await post<{ result: TestResult; provider: Provider }>(`/api/admin/ai/config/providers/${p.key}/test`, {});
+        t = tr.result;
+        if (tr.provider) onChanged(tr.provider);
+      }
+      setTest(t);
+      toast(t.ok ? `${p.label} now uses ${m}` : `${m} saved — the test still failed`);
+    });
+
   const loadModels = () =>
     run('models', async () => {
       const r = await post<{ models: string[]; source: 'provider' | 'suggested' }>(`/api/admin/ai/config/providers/${p.key}/models`, {});
@@ -155,6 +176,12 @@ function ProviderCard({ p, onChanged }: { p: Provider; onChanged: (p: Provider) 
       setApiKey('');
       toast(`${p.label} configuration removed`);
     });
+
+  // Opening the editor of a saved provider loads the models its key can use (no extra click needed).
+  useEffect(() => {
+    if (open && p.configured && !models) void loadModels();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, p.configured]);
 
   const listId = `models-${p.key}`;
   const options = models?.list ?? p.suggestedModels;
@@ -292,7 +319,7 @@ function ProviderCard({ p, onChanged }: { p: Provider; onChanged: (p: Provider) 
           {err}
         </p>
       ) : null}
-      {test ? <Steps result={test} /> : null}
+      {test ? <Steps result={test} busy={Boolean(busy)} onUse={(m) => void switchModel(m)} /> : null}
     </section>
   );
 }

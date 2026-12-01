@@ -11,7 +11,8 @@
  *     (content/product editors → media:write; roles with settings:write → business:write);
  *     the Super Administrator always holds every permission. Renames default role labels only if
  *     they still carry the old default name.
- *  2. Pages: adds the new "refunds" policy page as a DRAFT if it does not exist.
+ *  2. Pages: creates missing policy pages as drafts, and replaces policy pages that still hold the
+ *     untouched first draft with the current texts (previous text kept in the page history).
  *  3. Orders: sets refundReservedAmount = 0 where missing (schema default covers reads anyway).
  *  4. Refund ledger: creates "legacy" succeeded Refund records for refunds recorded on payments
  *     before the ledger existed, so history and reconciliation see them.
@@ -23,8 +24,8 @@ import { decryptSecret, encryptSecret, needsReencryption } from '../lib/secrets'
 import { keyRing, secretContext } from '../integrations/credentials';
 import { upgradeValues } from '../integrations/credentials/definitions';
 import type { IntegrationKey, Mode } from '../integrations/credentials/definitions';
-import { IntegrationCredential, Order, Page, Payment, ProcessedEvent, Refund, Role, WITH_SECRETS } from '../models';
-import { PAGES } from '../seed/base-data';
+import { IntegrationCredential, Order, Payment, ProcessedEvent, Refund, Role, WITH_SECRETS } from '../models';
+import { upgradePolicyPages } from '../seed/policy-upgrade';
 import { run } from './_run';
 
 const dry = process.argv.includes('--dry-run');
@@ -67,12 +68,8 @@ run(async () => {
   }
 
   // 2. Pages -------------------------------------------------------------------------------
-  for (const p of PAGES) {
-    if (!(await Page.exists({ slug: p.slug }))) {
-      log(`Create draft page ${p.slug}`);
-      if (!dry) await Page.create({ ...p, status: 'draft' });
-    }
-  }
+  // New pages are created; untouched first drafts get the v2 texts; edited pages are never touched.
+  await upgradePolicyPages({ dry, log });
 
   // 3. Orders ------------------------------------------------------------------------------
   const missing = await Order.countDocuments({ refundReservedAmount: { $exists: false } });

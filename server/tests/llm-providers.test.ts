@@ -15,6 +15,7 @@ import { invalidateIntegrations, loadIntegrations } from '../src/integrations/cr
 import { providerStatus } from '../src/modules/ai/engine';
 import { chat, getProvider, testConnection } from '../src/modules/ai/providers';
 import { assertPublicEndpoint, normaliseBaseUrl } from '../src/modules/ai/llm/safe-url';
+import { rankChatModels, replacementFromError } from '../src/modules/ai/llm/connection';
 import { client, createCustomer, createStaff, useDatabase } from './helpers';
 import { json, providerApi } from './ai-mocks';
 
@@ -125,6 +126,30 @@ describe('connection test (real steps, real provider answers)', () => {
     expect(r.steps.find((s) => s.step === 'model')).toMatchObject({ status: 'failed' });
     expect(r.models).toContain('gpt-4o-mini');
     expect(r.errorKind).toBe('model_not_found');
+  });
+
+  it('a listed model that is retired for this key: finds and recommends one that really answers', async () => {
+    const tried: string[] = [];
+    stub((url) => {
+      if (/\/models\?/.test(url)) return json({ models: ['gemini-2.5-flash', 'gemini-3.8-flash', 'text-embedding-004', 'gemini-3.8-flash-tts'].map((m) => ({ name: `models/${m}` })) });
+      const model = /models\/([^:]+):generateContent/.exec(url)?.[1] ?? '';
+      tried.push(model);
+      if (model === 'gemini-2.5-flash')
+        return json({ error: { code: 404, status: 'NOT_FOUND', message: 'This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.8-flash for the latest features.' } }, 404);
+      return json({ candidates: [{ content: { role: 'model', parts: [{ text: 'OK' }] } }] });
+    });
+    const r = await testConnection('gemini', { apiKey: GEMINI_CLASSIC, model: 'gemini-2.5-flash' });
+    expect(r.ok).toBe(false);
+    expect(r.errorKind).toBe('model_not_found');
+    expect(r.recommendedModel).toBe('gemini-3.8-flash');
+    expect(r.steps.at(-1)).toMatchObject({ step: 'suggest', status: 'warning' });
+    expect(tried).toEqual(['gemini-2.5-flash', 'gemini-3.8-flash']); // the provider's own hint first, no embedding/tts models
+  });
+
+  it('ranks chat models and reads the replacement from provider errors', () => {
+    expect(rankChatModels(['gemini-2.5-flash', 'gemini-3.8-flash-lite', 'gemini-3.8-flash', 'gemini-3.8-pro-preview-09-2026', 'text-embedding-004'])[0]).toBe('gemini-3.8-flash');
+    expect(replacementFromError('Please update your code to use models/gemini-3.8-flash for the latest')).toBe('gemini-3.8-flash');
+    expect(replacementFromError('The model was not found')).toBeNull();
   });
 
   it('distinguishes quota, rate limit (retried once), permission, timeout and network failures', async () => {

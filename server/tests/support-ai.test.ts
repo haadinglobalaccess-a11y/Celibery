@@ -4,6 +4,7 @@
  * customer data isolation, tickets and admin handling. Provider HTTP calls are mocked.
  */
 import crypto from 'node:crypto';
+import mongoose from 'mongoose';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AiConfig, Product } from '../src/models';
 import { SUPPORT_TOOLS } from '../src/modules/support-ai/support.tools';
@@ -150,6 +151,20 @@ describe('orders', () => {
     const capped = script(() => call('track_order', { orderNumber, email: 'track-me@test.local' }), () => text('Too many.'));
     await support().chat({ token, message: 'once more' });
     expect(JSON.stringify(capped[1].body)).toContain('Too many unsuccessful order checks');
+  });
+
+  it('failed order checks are also capped per IP, so starting new conversations does not reset the limit', async () => {
+    await mongoose.connection.db!.collection('rate_limits').deleteMany({ _id: /^rl:support-verify:/ } as never);
+    for (let i = 0; i < 10; i++) {
+      script(() => call('track_order', { orderNumber, email: `fresh${i}@test.local` }), () => text('No.'));
+      const r = await support().chat({ message: `Where is ${orderNumber}?` }); // no token: a new conversation each time
+      expect(r.body.data.token).toBeTruthy();
+    }
+    const capped = script(() => call('track_order', { orderNumber, email: 'track-me@test.local' }), () => text('Too many.'));
+    const r = await support().chat({ message: 'track my order' });
+    expect(JSON.stringify(capped[1].body)).toContain('Too many unsuccessful order checks');
+    expect(r.body.data.message.blocks.some((b: { type: string }) => b.type === 'order')).toBe(false);
+    await mongoose.connection.db!.collection('rate_limits').deleteMany({ _id: /^rl:support-verify:/ } as never);
   });
 
   it('a signed-in customer sees only their own orders; another customer\'s order is "not found"', async () => {

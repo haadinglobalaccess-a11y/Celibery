@@ -6,6 +6,7 @@
  */
 import { Router, type Request } from 'express';
 import { z } from 'zod';
+import { env } from '../../config/env';
 import { ah, ok } from '../../lib/http';
 import { requireCustomer } from '../../middleware/auth';
 import { limiter } from '../../middleware/security';
@@ -19,6 +20,13 @@ const token = z.string().regex(/^[A-Za-z0-9_-]{20,64}$/);
 const lang = z.enum(['ar', 'en']).default('ar');
 /** Per-minute chat limit per visitor IP; the configured value applies (default 8/min). */
 const chatPerMinute = limiter(60_000, 30, 'support-chat');
+/**
+ * Spend guards (each message is a paid LLM call). The per-conversation daily limit alone can be
+ * bypassed by starting a new conversation, so visitors are also capped per IP per day, and the
+ * whole store per day (SUPPORT_AI_DAILY_PER_IP / SUPPORT_AI_DAILY_GLOBAL).
+ */
+const chatPerDay = limiter(24 * 3600_000, env.SUPPORT_AI_DAILY_PER_IP, 'support-chat-day');
+const chatStoreDay = limiter(24 * 3600_000, env.SUPPORT_AI_DAILY_GLOBAL, 'support-chat-store-day', { keyGenerator: () => 'store' });
 const ticketLimiter = limiter(60 * 60_000, 5, 'support-ticket');
 const readLimiter = limiter(15 * 60_000, 60, 'support-read');
 
@@ -40,6 +48,8 @@ supportRoutes.get('/support-ai/config', ah(async (_req, res) => ok(res, await pu
 supportRoutes.post(
   '/support-ai/chat',
   chatPerMinute,
+  chatPerDay,
+  chatStoreDay,
   validate(z.object({ token: token.optional(), message: z.string().trim().min(1).max(2000), lang })),
   ah(async (req, res) => {
     if (!(await configuredRate(req))) {

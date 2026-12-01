@@ -75,6 +75,18 @@ const schema = z.object({
   STAFF_MFA_REQUIRED: z.string().optional(),
   /** Open cash-on-delivery orders allowed per phone number (0 = no limit). Default 3; tests default to no limit. */
   MAX_OPEN_COD_ORDERS_PER_PHONE: z.coerce.number().int().min(0).max(100).optional(),
+  /**
+   * Spend guard for the public Customer Support chat (each message is a paid LLM call): messages per
+   * visitor IP per 24 h, and for the whole store per 24 h. Shared across instances (rate-limit store).
+   */
+  /**
+   * Origin protection behind a CDN/WAF (Cloudflare): when set, every request except the health checks
+   * must carry `X-Origin-Auth: <this value>` (added by a Cloudflare Transform Rule), so the hosting
+   * provider's own hostname (*.up.railway.app) cannot be used to bypass the WAF. Empty = off.
+   */
+  ORIGIN_SHARED_SECRET: z.union([z.literal(''), z.string().min(32)]).default(''),
+  SUPPORT_AI_DAILY_PER_IP: z.coerce.number().int().min(1).max(10_000).default(150),
+  SUPPORT_AI_DAILY_GLOBAL: z.coerce.number().int().min(1).max(1_000_000).default(3000),
 
   // Encryption at rest for credentials managed in Admin → Settings (lib/secrets.ts).
   // 32 random bytes, base64 or hex. Keep it OUT of the database and the repository.

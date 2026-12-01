@@ -8,6 +8,7 @@ import { Category, Page, Product, getSettings } from '../../models';
 import { getPublishedPost, listPublishedPosts } from '../blog/blog.service';
 import * as catalog from '../catalog/catalog.service';
 import { publicFaqPage } from '../faq/faq.service';
+import { policyVars, renderPolicyText } from '../catalog/policy-vars';
 import { isBot } from './bots';
 
 /**
@@ -53,6 +54,65 @@ const paras = (s: string) =>
     .filter(Boolean)
     .map((x) => `<p>${esc(x)}</p>`)
     .join('');
+/**
+ * Policy pages for crawlers: the same Markdown subset as the storefront renderer (## / ### headings,
+ * "- " and "1. " lists, **bold**, [label](link)) as semantic HTML, so search engines see the real
+ * structure. Links are kept only for same-site paths and https URLs; everything is escaped.
+ */
+export function policyHtml(md: string, base: string) {
+  const SAFE = /^https:\/\/[^\s/\\]+(?:[/?#][^\s]*)?$|^\/(?![/\\])[^\s]*$/i;
+  const inline = (x: string) =>
+    esc(x)
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\[([^\]\n]{1,200})\]\(([^)\s]{1,1000})\)/g, (_m, label: string, url: string) => {
+        const raw = url.replace(/&amp;/g, '&');
+        if (!SAFE.test(raw)) return label;
+        return `<a href="${esc(raw.startsWith('/') ? base + raw : raw)}">${label}</a>`;
+      });
+  const out: string[] = [];
+  let list: string[] = [];
+  let kind: 'ul' | 'ol' = 'ul';
+  let para: string[] = [];
+  const flushList = () => {
+    if (list.length) out.push(`<${kind}>${list.map((l) => `<li>${inline(l)}</li>`).join('')}</${kind}>`);
+    list = [];
+  };
+  const flushPara = () => {
+    if (para.length) out.push(`<p>${inline(para.join(' '))}</p>`);
+    para = [];
+  };
+  for (const raw of md.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) {
+      flushList();
+      flushPara();
+      continue;
+    }
+    const ordered = /^\d{1,3}[.)] (.*)$/.exec(line);
+    const h = /^(#{2,3}) (.*)$/.exec(line);
+    if (h) {
+      flushList();
+      flushPara();
+      out.push(`<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`);
+    } else if (/^[-*] /.test(line) || ordered) {
+      flushPara();
+      const k = ordered ? 'ol' : 'ul';
+      if (list.length && kind !== k) flushList();
+      kind = k;
+      list.push(ordered ? ordered[1] : line.slice(2));
+    } else if (line.startsWith('> ')) {
+      flushList();
+      flushPara();
+      out.push(`<blockquote>${inline(line.slice(2))}</blockquote>`);
+    } else {
+      flushList();
+      para.push(line);
+    }
+  }
+  flushList();
+  flushPara();
+  return out.join('');
+}
 /** Storefront rich text (paragraphs, "### " sub-headings, "- " lists, **bold**) as HTML for crawlers. */
 export function richHtml(s: string) {
   const inline = (x: string) => esc(x).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
@@ -454,8 +514,10 @@ async function contentPage(c: Ctx, slug: string): Promise<Built | null> {
   const page = await Page.findOne({ slug, status: 'approved' }).lean();
   if (!page) return null;
   const title = L(page.title as Loc, lang) || slug;
-  const text = L((page as { body?: Loc }).body, lang);
-  return { status: 200, title, description: clip(text || title), h1: title, body: paras(text), crumbs: [{ name: title, path: `/page/${slug}` }], ld: [{ '@type': 'WebPage', name: title }] };
+  const text = renderPolicyText(L((page as { body?: Loc }).body, lang), await policyVars(lang));
+  const modified = (page as { updatedAt?: Date }).updatedAt;
+  const summary = plain(text.split(/\n\s*\n/)[0] ?? '');
+  return { status: 200, title, description: clip(summary || text || title), h1: title, body: policyHtml(text, c.base), crumbs: [{ name: title, path: `/page/${slug}` }], ld: [{ '@type': 'WebPage', name: title, ...(modified ? { dateModified: new Date(modified).toISOString() } : {}) }] };
 }
 
 async function campaignPage(c: Ctx, slug: string): Promise<Built | null> {

@@ -476,7 +476,14 @@ export default function Checkout() {
             {busy ? t.checkout.processing : method === 'cod' ? t.checkout.placeOrderCod : t.checkout.placeOrder}
           </button>
           <p className="muted" style={{ fontSize: 12, marginTop: 12 }}>
-            {t.checkout.agree}
+            {t.checkout.agree}{' '}
+            <span data-testid="checkout-policies">
+              <Link to={p('/page/terms')} target="_blank" rel="noopener">{t.footer.terms}</Link>
+              {' · '}
+              <Link to={p('/page/privacy')} target="_blank" rel="noopener">{t.footer.privacy}</Link>
+              {' · '}
+              <Link to={p('/page/returns')} target="_blank" rel="noopener">{t.footer.returns}</Link>
+            </span>
           </p>
           <PayLogos />
         </Summary>
