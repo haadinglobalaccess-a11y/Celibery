@@ -273,18 +273,24 @@ function ProviderCard({ p, onChanged }: { p: Provider; onChanged: (p: Provider) 
             </small>
           </label>
           <label className="field">
-            <span>Model</span>
+            <span>Model — choose from the list</span>
             <span className="ai-key">
-              <input className="input ltr" list={listId} value={model} placeholder={p.defaultModel || 'model-id'} onChange={(e) => setModel(e.target.value.trim())} autoComplete="off" spellCheck={false} aria-label={`${p.label} model`} />
+              <select className="input ltr" id={listId} value={options.includes(model) ? model : ''} onChange={(e) => setModel(e.target.value)} aria-label={`${p.label} model list`}>
+                <option value="">{model && !options.includes(model) ? `Typed below: ${model}` : `— Default (${p.defaultModel || 'none'}) —`}</option>
+                {options.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
               <button type="button" className="btn btn--ghost btn--sm" disabled={Boolean(busy) || !p.configured} onClick={() => void loadModels()} title={p.configured ? 'Load the models this key can use' : 'Save the key first'}>
-                {busy === 'models' ? 'Loading…' : 'Load models'}
+                {busy === 'models' ? 'Loading…' : 'Reload list'}
               </button>
             </span>
-            <datalist id={listId}>
-              {options.map((m) => (
-                <option key={m} value={m} />
-              ))}
-            </datalist>
+          </label>
+          <label className="field">
+            <span>…or type any model ID</span>
+            <input className="input ltr" value={model} placeholder={p.defaultModel || 'model-id'} onChange={(e) => setModel(e.target.value.trim())} autoComplete="off" spellCheck={false} aria-label={`${p.label} model ID`} />
             <small className="muted">
               {models ? (models.source === 'provider' ? `${models.list.length} models available to this key — pick one or type an ID.` : 'This endpoint has no model list — type the model ID.') : `Empty = ${p.defaultModel || 'required for this provider'}. Type any model ID the provider offers; the test checks it.`}
             </small>
