@@ -8,6 +8,7 @@ import { availablePaymentMethods } from '../payments/payment.service';
 import * as svc from './catalog.service';
 import { productListQuery } from './catalog.schemas';
 import { lastPublishedChange } from '../faq/faq.service';
+import { renderPolicyPage } from './policy-vars';
 
 export async function categories(_req: Request, res: Response) {
   return ok(res, await svc.listCategories());
@@ -50,7 +51,8 @@ export async function settings(_req: Request, res: Response) {
 export async function page(req: Request, res: Response) {
   const p = await Page.findOne({ slug: req.params.slug }).select('slug title body status approvedAt updatedAt').lean();
   if (!p) throw notFound('Page');
-  return ok(res, p);
+  // Placeholders ({{returnWindowDays}}, {{crNumber}}…) are filled from the live settings.
+  return ok(res, await renderPolicyPage(p));
 }
 
 export async function newsletter(req: Request, res: Response) {

@@ -3,7 +3,17 @@
 **Deliverable 6** · 30 November 2026
 **This is not legal advice.** It lists what the store currently shows, what Saudi rules generally require according to the sources below, and what the client's counsel must confirm. Nothing here invents company details, addresses or certifications. Every bracketed `[ … ]` value must come from the client.
 
-## 1. Pages: current state
+## Update, 1 December 2026: policy texts v2
+
+- All six policies are rewritten as complete, customer-facing texts in Arabic and English (`server/src/seed/policies.ts`). The draft banners and `[brackets]` are gone. A new **Payment & Security** page is linked from the footer.
+- Store facts are **live placeholders** filled from Admin → Settings: return window, warranty period, delivery cost and estimate, courier, payment methods, VAT rate, trade name, CR, VAT number, address and contacts. The policy therefore always matches what the system enforces. A line whose value is not entered yet (e.g. CR) is simply not shown.
+- The footer no longer shows "CR: Coming soon". The CR and VAT lines appear once entered.
+- SEO: the opening summary is the meta description, plus WebPage structured data, a visible "last updated" date, internal links between the policies, and semantic HTML (headings, lists, links) for crawlers.
+- **To go live:** deploy, then run `npm run migrate` (it replaces only untouched first drafts and keeps the old text in the page history). Then fill in Admin → Settings (CR, VAT, legal name, address, email, phone, delivery estimate, **return window**), and approve each policy in Admin → Website content → Policy pages. Only approved policies are listed in the sitemap and served to search engines.
+- **Mismatch to resolve:** the product trust badge says "30-Day Return/Refund", while the return window setting (what the system enforces) defaults to **7 days**. Either set the return window to 30 in Settings, or change the badge. Both must say the same.
+- Counsel review is still recommended before approval, especially for the return-shipping cost, warranty exclusions and liability clauses.
+
+## 1. Pages: current state (30 Nov, before v2)
 
 All policy pages are edited in **Admin → Website content → Policy pages** (`/{lang}/page/<slug>`). Both language versions live in the same record, so Arabic and English are edited side by side.
 

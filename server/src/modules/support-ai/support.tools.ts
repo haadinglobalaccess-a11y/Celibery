@@ -19,6 +19,7 @@ import { normalizeSaudiPhone } from '../../integrations/notifications';
 import { Category, Order, Page, Product, getSettings } from '../../models';
 import { listCategories } from '../catalog/catalog.service';
 import { publicFaqPage } from '../faq/faq.service';
+import { policyVars, renderPolicyText } from '../catalog/policy-vars';
 import { availablePaymentMethods } from '../payments/payment.service';
 import { returnOptions } from '../returns/return.service';
 import type { JsonSchema, ToolSpec } from '../ai/providers';
@@ -289,7 +290,7 @@ const storeInfo: SupportTool<z.infer<typeof infoSchema>> = {
         out.policy = {
           title: L(page.title as Loc, ctx.lang),
           approved: page.status === 'approved',
-          text: plain(L(page.body as Loc, ctx.lang)).slice(0, 2000),
+          text: plain(renderPolicyText(L(page.body as Loc, ctx.lang), await policyVars(ctx.lang))).slice(0, 2000),
           note: page.status === 'approved' ? undefined : 'This policy page is still a DRAFT awaiting the store\'s approval: present it as current information that may change, make no promises beyond it, and offer human support for specific cases.',
         };
         links.push({ label: L(page.title as Loc, ctx.lang), url: `/${ctx.lang}/page/${page.slug}` });
