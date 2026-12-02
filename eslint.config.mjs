@@ -41,7 +41,7 @@ export default tseslint.config(
   },
   {
     // CommonJS helper scripts (E2E visual checks).
-    files: ['**/*.cjs'],
+    files: ['**/*.cjs', 'server.js'],
     languageOptions: { sourceType: 'commonjs', globals: { ...globals.node, ...globals.browser } },
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
