@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import cookieParser from 'cookie-parser';
+import { isProbePath } from './lib/probe-paths';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
@@ -206,6 +207,8 @@ export function createApp(opts: { serveClient?: string } = {}): Express {
   // Optional: serve the built storefront (single-server deployments and E2E tests).
   if (opts.serveClient && fs.existsSync(opts.serveClient)) {
     const dir = opts.serveClient;
+    // Scanner paths (/.env, /wp-admin, *.php …) get a real 404, never the app page (lib/probe-paths.ts).
+    app.use((req, res, next) => (isProbePath(req.path) ? res.status(404).type('text/plain').send('Not found') : next()));
     // Hashed bundles (/assets/*) never change: cache for a year. index.html and unhashed files are
     // revalidated, so a deploy is picked up at once (a cached index.html could reference bundles that
     // a new deploy removed).

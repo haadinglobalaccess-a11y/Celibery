@@ -14,6 +14,10 @@ const NotificationSchema = new Schema(
   { timestamps: { createdAt: true, updatedAt: false } },
 );
 NotificationSchema.index({ createdAt: -1 });
+// Sending caps (integrations/notifications/limits.ts): per channel and per recipient, recent first.
+NotificationSchema.index({ channel: 1, status: 1, createdAt: -1 });
+NotificationSchema.index({ channel: 1, to: 1, createdAt: -1 });
+NotificationSchema.index({ template: 1, createdAt: -1 });
 export type NotificationDoc = InferSchemaType<typeof NotificationSchema> & { _id: Types.ObjectId };
 export const Notification: Model<NotificationDoc> =
   (models.Notification as Model<NotificationDoc>) || model<NotificationDoc>('Notification', NotificationSchema);
@@ -23,9 +27,13 @@ const NewsletterSchema = new Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     lang: { type: String, enum: ['ar', 'en'], default: 'ar' },
     active: { type: Boolean, default: true },
+    /** Double opt-in: SHA-256 of the confirmation token while the address is not yet confirmed. */
+    confirmTokenHash: { type: String, select: false },
+    confirmedAt: { type: Date },
   },
   { timestamps: true },
 );
+NewsletterSchema.index({ confirmTokenHash: 1 }, { sparse: true });
 export type NewsletterDoc = InferSchemaType<typeof NewsletterSchema> & { _id: Types.ObjectId };
 export const NewsletterSubscription: Model<NewsletterDoc> =
   (models.NewsletterSubscription as Model<NewsletterDoc>) || model<NewsletterDoc>('NewsletterSubscription', NewsletterSchema);

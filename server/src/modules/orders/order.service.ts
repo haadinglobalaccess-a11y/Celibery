@@ -1,5 +1,6 @@
 import type { ClientSession, Types } from 'mongoose';
 import { env, isTest } from '../../config/env';
+import { securityEvent } from '../../lib/security-log';
 import { withTx } from '../../db/tx';
 import { badRequest, conflict, notFound, unprocessable } from '../../lib/errors';
 import { logger } from '../../lib/logger';
@@ -526,8 +527,25 @@ export async function createOrder(input: CheckoutInput, customerId?: string) {
     void notifyOrder(plain, 'order_placed', orderLink(plain, accessToken));
     // Order confirmation email + prepared WhatsApp message (online payments: once the payment is confirmed).
     void queueOrderConfirmation(plain._id, { link: orderLink(plain, accessToken) });
+    void watchCodVolume();
   }
   return { order: plain, accessToken, replayed: false };
+}
+
+/**
+ * A wave of cash-on-delivery orders is how fake-order and message-spam bots show up (AB-02). Orders
+ * are never refused for volume — a real sale spike must not be blocked — the owner is alerted
+ * instead (lib/alerts.ts, once per hour), with the per-phone cap and sending caps as the guard rails.
+ */
+async function watchCodVolume() {
+  const threshold = env.COD_ORDERS_ALERT_PER_HOUR;
+  if (!threshold) return;
+  try {
+    const count = await Order.countDocuments({ paymentMethod: 'cod', createdAt: { $gte: new Date(Date.now() - 60 * 60_000) } });
+    if (count >= threshold) securityEvent('checkout.cod_burst', null, { count, threshold });
+  } catch {
+    // monitoring only
+  }
 }
 
 export function orderLink(order: { orderNumber: string; lang?: string | null }, accessToken?: string | null) {

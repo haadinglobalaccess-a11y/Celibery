@@ -4,6 +4,7 @@
  * the verified session or a verification inside the tools. Limits: per IP per minute (shared store),
  * per conversation per day (service), ticket creation per IP per hour.
  */
+import { personName } from '../../lib/person-name';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { env } from '../../config/env';
@@ -69,7 +70,7 @@ supportRoutes.post(
 
 const ticketInput = z.object({
   token: token.optional(),
-  name: z.string().trim().max(120).default(''),
+  name: z.union([z.literal(''), personName(1)]).default(''),
   email: z.string().trim().toLowerCase().email().max(200).optional().or(z.literal('')).transform((v) => v || undefined),
   phone: z.string().trim().regex(/^\+?\d{8,15}$/, 'Enter a phone number with digits only').optional().or(z.literal('')).transform((v) => v || undefined),
   message: z.string().trim().min(5, 'Please describe how we can help').max(4000),

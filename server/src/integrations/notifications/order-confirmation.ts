@@ -5,6 +5,8 @@ import { Notification, Order, OrderNotification, getSettings, templateOverride }
 import { activeEmail, emailError, emailServerLabel, sendEmailWith, type EmailConfig } from './providers';
 import { button, esc, fill, layout, paragraphs, resolveContent, templateDef, validateOverride, type Lang, type TemplateOverride } from './templates';
 import { clickToChat, whatsappNumber } from './whatsapp-channel';
+import { checkSendingCap, reportCapReached } from './limits';
+import { safeName } from '../../lib/person-name';
 
 /**
  * Order confirmation — one email and one prepared WhatsApp message per order.
@@ -145,7 +147,7 @@ function productLines(o: ConfirmationOrder, lang: Lang, max = 20) {
 export function confirmationVars(o: ConfirmationOrder, lang: Lang, storeName?: string): Record<string, string> {
   const f = L[lang];
   return {
-    customer_name: clean(o.contact.name) || clean(o.shippingAddress.fullName),
+    customer_name: safeName(o.contact.name) || safeName(o.shippingAddress.fullName),
     order_number: clean(o.orderNumber),
     order_date: orderDate(o, lang),
     order_total: money(o.total),
@@ -330,6 +332,15 @@ export async function processConfirmationEmail(id: unknown, opts: { link?: strin
     const detail = 'Email (SMTP) not configured or disabled — use "Send now" once it is set up';
     await Notification.create({ channel: 'email', to, template: TEMPLATE_KEY, order: order._id, status: 'skipped', detail });
     return finish({ status: 'skipped', nextAttemptAt: null, lastError: detail }, hist('skipped', 'skipped', detail));
+  }
+
+  // Sending caps (limits.ts). A store-wide cap holds the email for an hour (it is retried by the
+  // scheduled job); a recipient who already got too many messages today is skipped.
+  const cap = await checkSendingCap('email', to, TEMPLATE_KEY);
+  if (!cap.ok) {
+    await reportCapReached('email', to, TEMPLATE_KEY, cap, { order: order._id });
+    if (cap.scope === 'recipient_day') return finish({ status: 'skipped', nextAttemptAt: null, lastError: cap.reason }, hist('skipped', 'skipped', cap.reason));
+    return finish({ status: 'failed', lastError: cap.reason, nextAttemptAt: new Date(Date.now() + 60 * 60_000) }, hist('attempt_failed', 'failed', `${cap.reason} — held for one hour`));
   }
 
   const lang = (claimed.lang as Lang) ?? langOf(order);

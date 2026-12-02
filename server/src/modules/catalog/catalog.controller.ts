@@ -1,6 +1,9 @@
 import type { Request, Response } from 'express';
 import { env } from '../../config/env';
-import { conflict, notFound, unprocessable } from '../../lib/errors';
+import { badRequest, conflict, notFound, unprocessable } from '../../lib/errors';
+import { randomToken, sha256 } from '../../lib/tokens';
+import { emailConfigured, sendEmail } from '../../integrations/notifications';
+import { button, layout, paragraphs } from '../../integrations/notifications/templates';
 import { ok } from '../../lib/http';
 import { q } from '../../middleware/validate';
 import { BlogPost, Campaign, Category, NewsletterSubscription, Order, Page, Product, ProductCollection, Review, getSettings } from '../../models';
@@ -55,9 +58,43 @@ export async function page(req: Request, res: Response) {
   return ok(res, await renderPolicyPage(p));
 }
 
+/**
+ * Newsletter sign-up with double opt-in (AB-10): anyone can type any address, so an address is only
+ * subscribed after its owner clicks the link we email to it. That proves consent for marketing and
+ * means a stranger's address cannot be signed up. If no email provider is configured the
+ * confirmation cannot be sent, so the earlier single-step behaviour is kept.
+ */
 export async function newsletter(req: Request, res: Response) {
-  await NewsletterSubscription.updateOne({ email: req.body.email }, { $set: { active: true, lang: req.body.lang } }, { upsert: true });
-  return ok(res, { subscribed: true }, 201);
+  const { email, lang } = req.body as { email: string; lang: 'ar' | 'en' };
+  const existing = await NewsletterSubscription.findOne({ email }).select('active').lean();
+  if (existing?.active) return ok(res, { subscribed: true, confirmationSent: false }, 201);
+  if (!emailConfigured()) {
+    await NewsletterSubscription.updateOne({ email }, { $set: { active: true, lang } }, { upsert: true });
+    return ok(res, { subscribed: true, confirmationSent: false }, 201);
+  }
+  const token = randomToken(24);
+  await NewsletterSubscription.updateOne({ email }, { $set: { active: false, lang, confirmTokenHash: sha256(token) } }, { upsert: true });
+  const link = `${env.PUBLIC_SITE_URL}/${lang}?newsletter_confirm=${token}`;
+  void sendEmail(email, newsletterConfirmEmail(lang, link), { template: 'newsletter.confirm' });
+  return ok(res, { subscribed: false, confirmationSent: true }, 201);
+}
+
+export async function confirmNewsletter(req: Request, res: Response) {
+  const sub = await NewsletterSubscription.findOneAndUpdate(
+    { confirmTokenHash: sha256(String(req.body.token)) },
+    { $set: { active: true, confirmedAt: new Date() }, $unset: { confirmTokenHash: 1 } },
+    { new: true },
+  ).lean();
+  if (!sub) throw badRequest('INVALID_TOKEN', 'This link is invalid or was already used');
+  return ok(res, { subscribed: true });
+}
+
+function newsletterConfirmEmail(lang: 'ar' | 'en', link: string) {
+  const t =
+    lang === 'ar'
+      ? { subject: 'أكّد اشتراكك في نشرة سيليبري', body: 'طلب أحدهم الاشتراك في نشرة سيليبري بهذا البريد. إن كنت أنت، فأكّد الاشتراك بالضغط على الزر.\n\nإن لم تطلب ذلك فتجاهل هذه الرسالة ولن تصلك أي رسائل.', cta: 'تأكيد الاشتراك' }
+      : { subject: 'Confirm your CELIBERY newsletter subscription', body: 'Someone asked to subscribe this address to the CELIBERY newsletter. If it was you, confirm with the button below.\n\nIf it was not you, ignore this email and you will not receive anything.', cta: 'Confirm subscription' };
+  return { subject: t.subject, html: layout(lang, `${paragraphs(t.body)}${button(link, t.cta)}`), text: `${t.body}\n\n${t.cta}: ${link}` };
 }
 
 export async function productReviews(req: Request, res: Response) {

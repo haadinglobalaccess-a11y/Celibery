@@ -3,6 +3,7 @@ import { audit } from '../../lib/audit';
 import { ok } from '../../lib/http';
 import { maskEmail, securityEvent } from '../../lib/security-log';
 import { clearSession, issueSession, revokeSession } from '../../middleware/auth';
+import { knownDevice, rememberDevice } from '../../lib/known-device';
 import * as svc from './auth.service';
 
 export async function register(req: Request, res: Response) {
@@ -28,7 +29,7 @@ function failed(req: Request, err: unknown, email?: string): never {
 export async function login(req: Request, res: Response) {
   let user;
   try {
-    user = await svc.authenticate(req.body.email, req.body.password);
+    user = await svc.authenticate(req.body.email, req.body.password, knownDevice(req, req.body.email));
   } catch (err) {
     failed(req, err, req.body.email);
   }
@@ -38,6 +39,7 @@ export async function login(req: Request, res: Response) {
   }
   await svc.recordLoginSuccess(user._id, req.ip ?? '');
   await issueSession(res, user, { req });
+  rememberDevice(res, user.email);
   securityEvent('auth.login_success', req, { targetUserId: String(user._id), accountType: user.type, mfa: false });
   return ok(res, await svc.publicProfile(String(user._id)));
 }
@@ -52,6 +54,7 @@ export async function verifyMfa(req: Request, res: Response) {
   }
   await svc.recordLoginSuccess(r.user._id, req.ip ?? '');
   await issueSession(res, r.user, { req, mfa: true });
+  rememberDevice(res, r.user.email);
   securityEvent('mfa.challenge_passed', req, { targetUserId: String(r.user._id), recoveryCode: r.usedRecoveryCode });
   if (r.usedRecoveryCode) {
     securityEvent('mfa.recovery_code_used', req, { targetUserId: String(r.user._id) });

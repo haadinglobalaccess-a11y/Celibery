@@ -2,6 +2,8 @@ import { logger } from '../../lib/logger';
 import { Notification, getSettings, templateOverride } from '../../models';
 import { integration } from '../credentials';
 import { activeEmail, activeWhatsApp, emailError, sendEmailWith, whatsappMessagesUrl, whatsappTemplateBody, type EmailConfig, type WhatsAppConfig } from './providers';
+import { checkSendingCap, reportCapReached } from './limits';
+import { safeName } from '../../lib/person-name';
 import { orderEmail, passwordResetEmail, staffInviteEmail, whatsappStatusText, type OrderEvent } from './templates';
 
 /**
@@ -43,6 +45,11 @@ export async function sendEmail(to: string, content: { subject: string; html: st
     await Notification.create({ channel: 'email', to, template: ctx.template, order: ctx.order, user: ctx.user, status: 'skipped', detail: 'Email not configured or disabled' });
     return { status: 'skipped' as const };
   }
+  const cap = await checkSendingCap('email', to, ctx.template);
+  if (!cap.ok) {
+    await reportCapReached('email', to, ctx.template, cap, ctx);
+    return { status: 'skipped' as const };
+  }
   try {
     await deliverEmail(account, to, content);
     await Notification.create({ channel: 'email', to, template: ctx.template, order: ctx.order, user: ctx.user, status: 'sent' });
@@ -70,6 +77,11 @@ export async function sendWhatsAppTemplate(phone: string, lang: 'ar' | 'en', par
   const wa = await activeWhatsApp();
   if (!wa) {
     await Notification.create({ channel: 'whatsapp', to, template: ctx.template, order: ctx.order, status: 'skipped', detail: 'WhatsApp not configured or disabled' });
+    return { status: 'skipped' as const };
+  }
+  const cap = await checkSendingCap('whatsapp', to, ctx.template);
+  if (!cap.ok) {
+    await reportCapReached('whatsapp', to, ctx.template, cap, ctx);
     return { status: 'skipped' as const };
   }
   try {
@@ -100,12 +112,14 @@ export async function notifyOrder(order: NotifiableOrder, event: OrderEvent, lin
     const tasks: Promise<unknown>[] = [];
     // Admin-edited wording (Settings → Notifications → Message templates), defaults otherwise.
     const override = await templateOverride(`order.${event}`);
+    // Customer-typed name, made safe to repeat in a store message (no links: AB-03).
+    const name = safeName(order.contact.name);
     // "Order received" / "Payment confirmed" emails are replaced by the full order confirmation
     // (order-confirmation.ts) while it is switched on, so the customer gets one email, not two.
     const replacedByConfirmation = (event === 'order_placed' || event === 'payment_confirmed') && settings?.orderNotifications?.confirmationEmail !== false;
     if (settings?.notifications?.emailOrderUpdates !== false && !replacedByConfirmation) {
       const content = orderEmail(lang, event, {
-        name: order.contact.name,
+        name,
         orderNumber: order.orderNumber,
         total: order.total,
         trackingNumber: order.delivery?.trackingNumber ?? undefined,
@@ -116,7 +130,7 @@ export async function notifyOrder(order: NotifiableOrder, event: OrderEvent, lin
     }
     if (settings?.notifications?.whatsappOrderUpdates !== false) {
       tasks.push(
-        sendWhatsAppTemplate(order.contact.phone, lang, [order.contact.name, whatsappStatusText(lang, event, order.orderNumber, override, { name: order.contact.name, total: order.total, trackingNumber: order.delivery?.trackingNumber ?? undefined, ...extra }), link], {
+        sendWhatsAppTemplate(order.contact.phone, lang, [name, whatsappStatusText(lang, event, order.orderNumber, override, { name, total: order.total, trackingNumber: order.delivery?.trackingNumber ?? undefined, ...extra }), link], {
           template: `order.${event}`,
           order: order._id,
         }),

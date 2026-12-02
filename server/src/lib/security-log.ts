@@ -38,7 +38,9 @@ export type SecurityEvent =
   | 'metrics.bad_token'
   | 'staff.privilege_blocked'
   | 'support.verify_limited'
-  | 'origin.direct_access';
+  | 'origin.direct_access'
+  | 'messaging.cap_reached'
+  | 'checkout.cod_burst';
 
 /** Masks the local part of an email address ("ab***@example.com") so logs stay useful but not a customer list. */
 export function maskEmail(email: string | undefined | null): string {
@@ -60,4 +62,35 @@ export function securityEvent(event: SecurityEvent, req: Request | null, meta: R
     userId: req?.user?.id,
     ...meta,
   });
+  maybeAlert(event, meta);
 }
+
+// ---- Owner alerts (lib/alerts.ts; at most one email per type per hour) -----------------------
+// Immediate: anything that changes who can get into the admin. Bursts: counted per instance per
+// hour (a single bad webhook or wrong password is noise; a stream of them is an attack).
+const BURSTS: Partial<Record<SecurityEvent, number>> = { 'webhook.bad_signature': 10, 'cron.bad_secret': 10, 'authz.denied': 30 };
+const counts = new Map<string, { n: number; since: number }>();
+
+function maybeAlert(event: SecurityEvent, meta: Record<string, unknown>) {
+  if (isTestRun()) return;
+  let summary = '';
+  if (event === 'auth.account_locked' && meta.accountType === 'staff' && meta.justLocked) summary = 'A staff account was locked after repeated wrong passwords or codes';
+  else if (event === 'mfa.disabled' || event === 'mfa.reset_by_admin') summary = `Two-factor authentication was ${event === 'mfa.disabled' ? 'turned off' : 'reset by an administrator'} for a staff account`;
+  else if (event === 'checkout.cod_burst') summary = 'Unusually many cash-on-delivery orders in the last hour';
+  else {
+    const limit = BURSTS[event];
+    if (!limit) return;
+    const now = Date.now();
+    const c = counts.get(event);
+    const cur = c && now - c.since < 3_600_000 ? c : { n: 0, since: now };
+    cur.n++;
+    counts.set(event, cur);
+    if (cur.n !== limit) return;
+    summary = `${limit} "${event}" events within an hour`;
+  }
+  const details: Record<string, string | number> = { event };
+  for (const k of ['accountType', 'targetUserId', 'provider', 'count', 'threshold']) if (meta[k] != null) details[k] = String(meta[k]);
+  void import('./alerts').then((m) => m.alertOwner(event, summary, details)).catch(() => undefined);
+}
+
+const isTestRun = () => process.env.NODE_ENV === 'test' && !process.env.ALERTS_IN_TESTS;

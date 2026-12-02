@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { Router, type RequestHandler } from 'express';
 import { ah } from '../../lib/http';
 import { newsletterLimiter, searchLimiter } from '../../middleware/security';
@@ -28,3 +29,4 @@ catalogRoutes.get('/campaigns/:slug', validate(slugParam, 'params'), ah(c.campai
 catalogRoutes.get('/faq', ah(publicFaq));
 catalogRoutes.get('/pages/:slug', validate(slugParam, 'params'), ah(c.page));
 catalogRoutes.post('/newsletter', newsletterLimiter, validate(newsletterSchema), ah(c.newsletter));
+catalogRoutes.post('/newsletter/confirm', newsletterLimiter, validate(z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{20,64}$/) })), ah(c.confirmNewsletter));
