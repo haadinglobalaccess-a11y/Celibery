@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { buildCsp, dsnOrigin } from '../server/src/lib/csp';
 import { isBot } from '../server/src/modules/seo/bots';
+import { isProbePath } from '../server/src/lib/probe-paths';
 
 /**
  * Writes the production Content-Security-Policy into index.html (Vercel serves the storefront as
@@ -140,11 +141,36 @@ function seoForwardPlugin(mode: string): Plugin {
   };
 }
 
+/**
+ * `vite preview` answers every unknown path with index.html, so scanners saw a 200 on /.env and
+ * /wp-admin. Those paths now get a plain 404 (server/src/lib/probe-paths.ts; AB-08).
+ */
+function probe404Plugin(): Plugin {
+  return {
+    name: 'celibery-probe-404',
+    configurePreviewServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (!isProbePath((req.url ?? '/').split('?')[0])) return next();
+        res.statusCode = 404;
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.end('Not found');
+      });
+    },
+  };
+}
+
+/** True when the storefront calls the API on its own origin (Railway two-service setup). */
+const separateApi = (mode: string) => Boolean({ ...loadEnv(mode, path.resolve(__dirname, '..'), ''), ...process.env }.VITE_API_BASE_URL);
+
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), cspPlugin(mode), preconnectPlugin(mode), immutableAssetsPlugin(), seoForwardPlugin(mode)],
+  plugins: [react(), cspPlugin(mode), preconnectPlugin(mode), immutableAssetsPlugin(), seoForwardPlugin(mode), probe404Plugin()],
   envDir: '..',
   preview: {
     allowedHosts: ['celiberyclient-production.up.railway.app'],
+    // `vite preview` reuses server.proxy below; with a separate API service nothing listens on
+    // localhost:4000 there, and /api/* on the storefront domain returned 500. No proxy then.
+    ...(separateApi(mode) ? { proxy: {} } : {}),
     // The Railway storefront service is served by `vite preview`, which sends no security headers
     // by default (verified 11 Nov 2026). Same header set as vercel.json: the page — including
     // /admin — cannot be framed (clickjacking), HTTPS is pinned, MIME sniffing is off.

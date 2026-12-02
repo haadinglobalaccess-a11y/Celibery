@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArtFrame } from '../components/ArtFrame';
 import { ProductCard } from '../components/ProductCard';
@@ -439,12 +439,24 @@ export function ClosingCampaign({ data }: { data: HomeData }) {
   const toast = useToast();
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
+  // Double opt-in: the emailed link opens the homepage with ?newsletter_confirm=<token>.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const token = url.searchParams.get('newsletter_confirm');
+    if (!token) return;
+    url.searchParams.delete('newsletter_confirm');
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    post('/api/newsletter/confirm', { token })
+      .then(() => toast(t.home.newsletterConfirmed))
+      .catch(() => toast(t.home.newsletterLinkInvalid, 'error'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     try {
-      await post('/api/newsletter', { email, lang });
-      toast(t.home.subscribed);
+      const r = await post<{ subscribed: boolean; confirmationSent?: boolean }>('/api/newsletter', { email, lang });
+      toast(r?.confirmationSent ? t.home.newsletterCheckEmail : t.home.subscribed);
       setEmail('');
     } catch (err) {
       toast(errorText(err, t, lang), 'error');

@@ -143,6 +143,25 @@ const schema = z.object({
   /** Password operations allowed to wait per instance before new sign-ins get 503 SIGN_IN_BUSY. */
   PASSWORD_HASH_MAX_QUEUE: z.coerce.number().int().min(1).max(10_000).default(64),
 
+  // ---- Messaging safety (integrations/notifications/limits.ts) ------------------------------
+  // Automatic customer messages are triggered by public actions (an order, a sign-up), so a bot
+  // could otherwise make the store message thousands of strangers. Above a cap, messages are held
+  // (recorded as skipped, retried later for order confirmations) and the owner is alerted.
+  // Password-reset, staff and alert emails are exempt (they have their own limits).
+  MAIL_MAX_PER_HOUR: z.coerce.number().int().min(1).max(1_000_000).default(300),
+  MAIL_MAX_PER_DAY: z.coerce.number().int().min(1).max(10_000_000).default(2000),
+  WHATSAPP_MAX_PER_HOUR: z.coerce.number().int().min(1).max(1_000_000).default(150),
+  WHATSAPP_MAX_PER_DAY: z.coerce.number().int().min(1).max(10_000_000).default(1000),
+  /** Automatic messages one email address / one phone number may receive in 24 hours. */
+  MAIL_MAX_PER_RECIPIENT_DAY: z.coerce.number().int().min(1).max(1000).default(10),
+  WHATSAPP_MAX_PER_RECIPIENT_DAY: z.coerce.number().int().min(1).max(1000).default(6),
+  /** New cash-on-delivery orders per hour that raise an owner alert (orders are never refused for it). 0 = off. */
+  COD_ORDERS_ALERT_PER_HOUR: z.coerce.number().int().min(0).max(100_000).default(20),
+  /** Where security alerts go. Empty = the store email in Admin → Settings → Store information. */
+  ALERT_EMAIL: z.union([z.literal(''), z.string().email()]).default(''),
+  /** Seconds one AI support reply may take in total (all provider calls and tool steps). */
+  SUPPORT_AI_REPLY_BUDGET_SECONDS: z.coerce.number().int().min(10).max(110).default(60),
+
   // ---- Display currency (modules/currency) -------------------------------------------------
   // Prices are stored and charged in SAR; these only control the converted prices shown to visitors.
   /** Optional exchangerate-api.com v6 key (server-side only). Tried before the free providers. */

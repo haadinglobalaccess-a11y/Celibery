@@ -4,6 +4,7 @@ import { env, isTest } from '../config/env';
 import { AppError, forbidden } from '../lib/errors';
 import { MongoRateLimitStore } from '../lib/rate-limit-store';
 import { securityEvent } from '../lib/security-log';
+import { knownDevice } from '../lib/known-device';
 
 /**
  * CSRF defence for cookie-authenticated requests: state-changing requests must carry the
@@ -53,6 +54,8 @@ type LimiterOpts = {
   requestWasSuccessful?: Options['requestWasSuccessful'];
   /** Per-instance counter even when the shared store is on (see apiLimiter). */
   local?: boolean;
+  /** Requests that do not count against this limit. */
+  skip?: (req: Request) => boolean;
 };
 
 /**
@@ -67,7 +70,7 @@ export const limiter = (windowMs: number, limit: number, name = `w${windowMs}l${
     limit,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
-    skip: skipInTests,
+    skip: opts.skip ? (req: Request) => skipInTests() || opts.skip!(req) : skipInTests,
     store: env.RATE_LIMIT_STORE === 'mongo' && !opts.local ? new MongoRateLimitStore(`rl:${name}`) : undefined,
     keyGenerator: opts.keyGenerator,
     skipSuccessfulRequests: opts.skipSuccessfulRequests,
@@ -97,6 +100,9 @@ export const authLimiter = limiter(15 * 60_000, 20, 'auth');
 /** Failed sign-ins per account across all IPs (successful sign-ins do not count). */
 export const loginAccountLimiter = limiter(15 * 60_000, 10, 'login-account', {
   keyGenerator: byEmail,
+  // A browser that already signed in to this account is limited on its own failures instead
+  // (lib/known-device.ts), so attempts from elsewhere cannot lock the owner out (AB-09).
+  skip: (req) => Boolean(knownDevice(req, (req.body as { email?: unknown })?.email)),
   skipSuccessfulRequests: true,
   // A sign-in refused because the server is busy (503 SIGN_IN_BUSY) is not a failed password attempt:
   // overload must never lock a customer out of their account.

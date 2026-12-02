@@ -148,8 +148,16 @@ export async function supportChat(input: { req: Request; token?: string; message
   let provider: AiProviderKey = order[0];
   const system = systemPrompt(input.lang, user ? { name: user.name } : null);
 
+  // One reply has a total time budget (all steps, fallback included): hosts end requests after
+  // ~120 s, and a visitor should get "busy, try again" long before that (AB-07).
+  const deadline = Date.now() + env.SUPPORT_AI_REPLY_BUDGET_SECONDS * 1000;
   for (let step = 0; step < MAX_SUPPORT_STEPS; step++) {
-    const r = await callProvider(order, { system, messages, tools: specs }, { assistant: 'support', models: settings.models });
+    // The public chat never reveals provider names, quota or key state: those details are logged
+    // (engine) and shown to staff in Settings → AI → Provider health, not sent to visitors.
+    const r = await callProvider(order, { system, messages, tools: specs }, { assistant: 'support', models: settings.models, deadline }).catch((e: unknown) => {
+      if (e instanceof AppError && e.code === 'AI_PROVIDER_UNAVAILABLE') throw new AppError(503, 'AI_PROVIDER_UNAVAILABLE', 'Chat support is busy right now. Please try again in a moment.');
+      throw e;
+    });
     provider = r.provider;
     messages.push({ role: 'assistant', text: r.result.text, toolCalls: r.result.toolCalls, raw: r.result.raw, provider });
     if (!r.result.toolCalls.length) {

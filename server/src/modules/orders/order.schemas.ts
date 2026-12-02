@@ -1,3 +1,4 @@
+import { personName } from '../../lib/person-name';
 import { z } from 'zod';
 import { email, saudiPhone } from '../auth/auth.schemas';
 import { ORDER_STATUSES, PAYMENT_METHODS } from '../../models/Order';
@@ -19,7 +20,7 @@ export const quoteSchema = z.object({
 });
 
 export const addressInput = z.object({
-  fullName: z.string().trim().min(2).max(120),
+  fullName: personName(),
   phone: saudiPhone,
   city: z.string().trim().min(2).max(80),
   district: z.string().trim().min(2).max(120),
@@ -42,7 +43,7 @@ export const addressInput = z.object({
 export const checkoutSchema = z.object({
   idempotencyKey: z.string().trim().min(16).max(80).regex(/^[A-Za-z0-9_-]+$/),
   items: cartItems,
-  contact: z.object({ name: z.string().trim().min(2).max(120), email, phone: saudiPhone }),
+  contact: z.object({ name: personName(), email, phone: saudiPhone }),
   shippingAddress: addressInput,
   paymentMethod: z.enum(PAYMENT_METHODS),
   discountCode: z.string().trim().toUpperCase().max(40).optional().or(z.literal('')),

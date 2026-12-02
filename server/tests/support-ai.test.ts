@@ -98,6 +98,25 @@ describe('strict separation from the admin assistant', () => {
   });
 });
 
+describe('provider failure', () => {
+  it('visitors get a generic busy message — no provider name, quota or key details', async () => {
+    stubFetch(() => json({ error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'You exceeded your current quota, please check your plan and billing details.' } }, 429));
+    const r = await support().chat({ message: 'What is your return policy?' });
+    expect(r.status).toBe(503);
+    expect(r.body.error.code).toBe('AI_PROVIDER_UNAVAILABLE');
+    expect(JSON.stringify(r.body)).not.toMatch(/gemini|quota|billing|key/i);
+  });
+});
+
+describe('reply time budget (AB-07)', () => {
+  it('a provider is not called once the reply budget is used up', async () => {
+    const calls = stubFetch(() => text('late'));
+    const { callProvider } = await import('../src/modules/ai/engine');
+    await expect(callProvider(['gemini'], { system: 's', messages: [{ role: 'user', text: 'hi' }], tools: [] }, { assistant: 'support', deadline: Date.now() + 1000 })).rejects.toMatchObject({ code: 'AI_PROVIDER_UNAVAILABLE' });
+    expect(calls.filter((c) => c.url.includes(':generateContent'))).toHaveLength(0);
+  });
+});
+
 describe('guest shopping help', () => {
   it('recommends real products with real prices and availability, never stock counts', async () => {
     const p = (await Product.findOne({ status: 'active', stock: { $gt: 0 } }).lean())!;

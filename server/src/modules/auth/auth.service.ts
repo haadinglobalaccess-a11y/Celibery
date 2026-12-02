@@ -8,6 +8,7 @@ import { generateRecoveryCodes, generateTotpSecret, normalizeRecoveryCode, otpau
 import { sendPasswordResetEmail } from '../../integrations/notifications';
 import { keyRing } from '../../integrations/credentials';
 import { revokeAllSessions, revokeSession } from '../../middleware/auth';
+import { clearDeviceFailures, deviceLocked, recordDeviceFailure } from '../../lib/known-device';
 import { Role, Session, User } from '../../models';
 
 const BCRYPT_ROUNDS = isTest ? 4 : 12;
@@ -58,7 +59,12 @@ async function recordFailure(user: { _id: unknown }) {
   return r.modifiedCount === 1;
 }
 
-export async function authenticate(emailAddr: string, pw: string) {
+/**
+ * Password step. `deviceId` is a valid known-device cookie for this address (lib/known-device.ts):
+ * such a browser is judged on its own failures, so an account lock caused by attempts from
+ * elsewhere never keeps the account's owner out (AB-09).
+ */
+export async function authenticate(emailAddr: string, pw: string, deviceId?: string | null) {
   const user = await User.findOne({ email: emailAddr }).select('+passwordHash +failedLogins +lockUntil');
   // Same error for unknown email and wrong password (no account enumeration).
   const invalidMsg = 'Incorrect email or password';
@@ -67,14 +73,16 @@ export async function authenticate(emailAddr: string, pw: string) {
     await bcryptCompare(pw, dummyHash); // keeps response time similar for unknown accounts
     throw new LoginError('invalid', invalidMsg);
   }
-  if (user.lockUntil && user.lockUntil > new Date()) {
-    throw new LoginError('locked', 'Too many failed attempts. Try again in a few minutes.', { userId: String(user._id), type: user.type });
+  const lockedMsg = 'Too many failed attempts. Try again in a few minutes.';
+  if (deviceId ? await deviceLocked(deviceId) : user.lockUntil && user.lockUntil > new Date()) {
+    throw new LoginError('locked', lockedMsg, { userId: String(user._id), type: user.type });
   }
   const okPw = await bcryptCompare(pw, user.passwordHash);
   if (!okPw) {
-    const lockedNow = await recordFailure(user);
+    const lockedNow = deviceId ? await recordDeviceFailure(deviceId) : await recordFailure(user);
     throw new LoginError('invalid', invalidMsg, { userId: String(user._id), type: user.type, lockedNow });
   }
+  if (deviceId) await clearDeviceFailures(deviceId);
   if (!user.active) throw new LoginError('disabled', 'This account is disabled', { userId: String(user._id), type: user.type });
   return user;
 }

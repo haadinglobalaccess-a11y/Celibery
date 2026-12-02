@@ -1,3 +1,4 @@
+import { personName } from '../../lib/person-name';
 import { z } from 'zod';
 
 export const password = z
@@ -15,7 +16,7 @@ export const saudiPhone = z
   .regex(/^(\+?966|0)?5\d{8}$/, 'Enter a valid Saudi mobile number (05XXXXXXXX)');
 
 export const registerSchema = z.object({
-  name: z.string().trim().min(2).max(120),
+  name: personName(),
   email,
   phone: saudiPhone.optional().or(z.literal('')),
   password,

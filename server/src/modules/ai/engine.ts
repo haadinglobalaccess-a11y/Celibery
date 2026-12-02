@@ -74,7 +74,8 @@ export async function runtimeSettings(): Promise<{ generation: GenerationOptions
 export async function callProvider(
   order: AiProviderKey[],
   req: ChatRequest,
-  opts: { assistant: Assistant; models?: Partial<Record<AiProviderKey, string>> },
+  /** deadline: epoch ms by which the whole call (fallback included) must be done; each provider gets only the time left. */
+  opts: { assistant: Assistant; models?: Partial<Record<AiProviderKey, string>>; deadline?: number },
 ): Promise<{ provider: AiProviderKey; result: ChatResult; fellBack: boolean }> {
   await loadIntegrations();
   const { generation, fallbackPolicy } = await runtimeSettings();
@@ -88,9 +89,14 @@ export async function callProvider(
       // A provider the admin has not set up or switched off is skipped (that is configuration, not a silent switch).
       continue;
     }
+    const left = opts.deadline ? opts.deadline - Date.now() : Infinity;
+    if (left < 3000) {
+      reasons.push(`${providerMeta(provider).label}: not tried — the reply time budget is used up`);
+      break;
+    }
     try {
       const model = opts.models?.[provider] || i.values.model || undefined;
-      const result = await chat(provider, { apiKey: i.values.apiKey ?? '', model, baseUrl: i.values.baseUrl, generation }, req);
+      const result = await chat(provider, { apiKey: i.values.apiKey ?? '', model, baseUrl: i.values.baseUrl, generation: { ...generation, timeoutMs: Math.min(generation.timeoutMs, left) } }, req);
       void recordHealth(provider, true);
       void recordUsage(tag(provider), { requests: 1, input: result.usage.input, output: result.usage.output });
       if (index > 0) logger.warn('AI request served by fallback provider', { assistant: opts.assistant, provider, primary: order[0] });

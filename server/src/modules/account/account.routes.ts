@@ -1,3 +1,4 @@
+import { personName } from '../../lib/person-name';
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { notFound, unprocessable } from '../../lib/errors';
@@ -19,7 +20,7 @@ accountRoutes.patch(
   '/profile',
   validate(
     z.object({
-      name: z.string().trim().min(2).max(120).optional(),
+      name: personName().optional(),
       phone: saudiPhone.optional().or(z.literal('')),
       preferredLang: z.enum(['ar', 'en']).optional(),
       marketingOptIn: z.boolean().optional(),
