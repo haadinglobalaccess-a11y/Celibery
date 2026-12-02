@@ -129,6 +129,25 @@ uploads every 30 minutes). Every job is safe to run concurrently, so several ins
 **Graceful shutdown:** on SIGTERM (sent before every redeploy) the server stops accepting connections,
 finishes in-flight requests (up to 10 s) and closes the database connection.
 
+### Hostinger (Business / Cloud web hosting → Websites → Add website → Node.js app)
+
+Deploy as **one Express app**. The framework preset "Other" with no entry file leaves
+`public_html/.htaccess` routing to nothing, and the site answers **403 Forbidden**.
+
+| hPanel field | Value |
+|---|---|
+| Framework preset | **Express** (or "Other" if Express is not offered) |
+| Node version | **22.x** (`engines: >=22.12`) |
+| Root directory | `./` (repository root; npm workspaces build `server` and `client` from there) |
+| Build command | `npm run build` |
+| Output directory | leave **empty** (the build output `client/dist/index.html` is served by Express, not by the web server) |
+| Entry file | `server.js` (repository root; starts `server/dist/server.js` with `SERVE_CLIENT=1`) |
+
+`.npmrc` sets `include=dev`, so TypeScript and Vite are installed even when `NODE_ENV=production`.
+Leave `VITE_API_BASE_URL` **unset**. If it is set, the storefront calls a different API origin.
+Hostinger stops requests after 120 s. Keep `SUPPORT_AI_REPLY_BUDGET_SECONDS` below that.
+Media must be S3-compatible. In MongoDB Atlas → Network Access, allow Hostinger's outbound IP.
+
 **Two separate services (current Railway setup: storefront + API on different `*.up.railway.app` hosts)** still works:
 the API needs `CORS_ORIGINS=<storefront origin>`, `PUBLIC_API_URL=<API origin>` (payment gateways send webhooks
 there; the storefront host cannot receive them) and leaves `COOKIE_SAMESITE` empty (`none`), and the
