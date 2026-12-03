@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import { TITLE_SUFFIX } from './seoCopy';
 
 function setMeta(selector: string, attr: string, key: string, content: string) {
   let el = document.head.querySelector<HTMLElement>(selector);
@@ -32,7 +33,12 @@ export type SeoOptions = {
   jsonLd?: Record<string, unknown> | null;
   /** Keeps private pages (account, checkout, order tracking) out of search results. */
   noindex?: boolean;
+  /** The title is already complete (homepage): no " | CELIBERY" suffix. */
+  fullTitle?: boolean;
 };
+
+/** Share image for pages without their own picture (same as the server render). */
+const DEFAULT_SHARE_IMAGE = '/brand/celibery-logo-480.png';
 
 const LD_ID = 'celibery-page-ld';
 /** The page the server rendered for crawlers (modules/seo/prerender.ts): its extra head tags stay for it only. */
@@ -41,10 +47,10 @@ const FIRST_PATH = typeof window !== 'undefined' ? window.location.pathname : ''
 /** Sets title, description, canonical, hreflang alternates, social preview tags and structured data. */
 export function useSeo(title: string, description?: string, opts: SeoOptions = {}) {
   const { pathname } = useLocation();
-  const { image, type = 'website', noindex = false } = opts;
+  const { image, type = 'website', noindex = false, fullTitle: complete = false } = opts;
   const ld = opts.jsonLd ? JSON.stringify(opts.jsonLd) : '';
   useEffect(() => {
-    const fullTitle = title ? `${title} | CELIBERY` : 'CELIBERY International';
+    const fullTitle = title ? (complete ? title : `${title}${TITLE_SUFFIX}`) : 'CELIBERY International';
     document.title = fullTitle;
     if (description) setMeta('meta[name="description"]', 'name', 'description', description.slice(0, 160));
     const origin = window.location.origin;
@@ -76,10 +82,19 @@ export function useSeo(title: string, description?: string, opts: SeoOptions = {
     setMeta('meta[property="og:locale"]', 'property', 'og:locale', lang === 'ar' ? 'ar_SA' : 'en_SA');
     if (description) setMeta('meta[property="og:description"]', 'property', 'og:description', description.slice(0, 200));
     else removeMeta('meta[property="og:description"]');
-    const img = absoluteUrl(image);
-    if (img) setMeta('meta[property="og:image"]', 'property', 'og:image', img);
-    else removeMeta('meta[property="og:image"]');
-    setMeta('meta[name="twitter:card"]', 'name', 'twitter:card', img ? 'summary_large_image' : 'summary');
+    const own = absoluteUrl(image);
+    const img = own || (noindex ? '' : absoluteUrl(DEFAULT_SHARE_IMAGE));
+    if (img) {
+      setMeta('meta[property="og:image"]', 'property', 'og:image', img);
+      setMeta('meta[property="og:image:alt"]', 'property', 'og:image:alt', title || 'CELIBERY International');
+    } else {
+      removeMeta('meta[property="og:image"]');
+      removeMeta('meta[property="og:image:alt"]');
+    }
+    setMeta('meta[name="twitter:card"]', 'name', 'twitter:card', own ? 'summary_large_image' : 'summary');
+    setMeta('meta[name="twitter:title"]', 'name', 'twitter:title', fullTitle);
+    if (description) setMeta('meta[name="twitter:description"]', 'name', 'twitter:description', description.slice(0, 200));
+    else removeMeta('meta[name="twitter:description"]');
 
     if (noindex) setMeta('meta[name="robots"]', 'name', 'robots', 'noindex, follow');
     else removeMeta('meta[name="robots"]');
@@ -98,5 +113,5 @@ export function useSeo(title: string, description?: string, opts: SeoOptions = {
       // JSON.stringify output cannot close the script element once "<" is escaped.
       script.textContent = ld.replace(/</g, '\\u003c');
     } else script?.remove();
-  }, [title, description, pathname, image, type, ld, noindex]);
+  }, [title, description, pathname, image, type, ld, noindex, complete]);
 }

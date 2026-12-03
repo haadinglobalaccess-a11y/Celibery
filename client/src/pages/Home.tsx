@@ -4,6 +4,7 @@ import { useI18n } from '../i18n/I18n';
 import { useCached } from '../lib/hooks';
 import { L } from '../lib/format';
 import { absoluteUrl, useSeo } from '../lib/useSeo';
+import { seoCopy } from '../lib/seoCopy';
 import { useSettings } from '../state/settings';
 import type { HomeData } from '../lib/types';
 import { BrandStory, CampaignGallery, CategoryRange, CategoryUniverse, ClosingCampaign, Ecosystem, ExploreCollection, FlagshipCampaigns, LifestyleScenes, WhyCelibery } from '../storefront/HomeSections';
@@ -77,7 +78,7 @@ function useAfterFirstPaint(heroShown: boolean) {
  * editorial campaign architecture. Every section reads /api/home; nothing is hard-coded.
  */
 export default function Home() {
-  const { t, lang } = useI18n();
+  const { lang } = useI18n();
   // Repeat visits render at once from the device snapshot; the fresh payload follows.
   const { data, error } = useCached<HomeData>('/api/home', { snapshot: 'home' });
   const belowFoldReady = useAfterFirstPaint(Boolean(data));
@@ -101,7 +102,11 @@ export default function Home() {
       }
     : null;
   // Admin → Settings → SEO overrides the default homepage title / description.
-  useSeo(L(settings?.seo?.title, lang) || t.home.heroTitle, L(settings?.seo?.description, lang) || t.home.heroSubtitle, { image: settings?.brand?.logoUrl, jsonLd: orgLd });
+  useSeo(L(settings?.seo?.title, lang) || seoCopy.homeTitle(lang), L(settings?.seo?.description, lang) || seoCopy.homeDescription(lang), {
+    image: settings?.brand?.logoUrl,
+    jsonLd: orgLd,
+    fullTitle: true,
+  });
 
   if (error) return <ErrorState onRetry={() => window.location.reload()} />;
   if (!data) return <HomeSkeleton />;

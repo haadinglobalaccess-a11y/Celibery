@@ -92,7 +92,7 @@ export function BlogPost() {
         publisher: { '@type': 'Organization', name: 'CELIBERY International' },
       }
     : null;
-  useSeo(L(data?.seo?.title, lang) || title, L(data?.seo?.description, lang) || excerpt, { image: data?.coverImage?.url || data?.products?.[0]?.images?.[0]?.url, jsonLd });
+  useSeo(L(data?.seo?.title, lang) || title, L(data?.seo?.description, lang) || excerpt, { image: data?.coverImage?.url || data?.products?.[0]?.images?.[0]?.url, jsonLd, noindex: error?.status === 404 });
   if (error?.status === 404) return <NotFound />;
   if (error) return <ErrorState onRetry={reload} />;
   if (loading || !data) return <Spinner />;

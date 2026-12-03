@@ -1,7 +1,10 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Category, Faq, Product } from '../src/models';
 import { isBot } from '../src/modules/seo/bots';
+import { seoCopy } from '../src/modules/seo/copy';
 import { app, createStaff, useDatabase } from './helpers';
 
 useDatabase();
@@ -57,7 +60,9 @@ describe('server-rendered pages for crawlers', () => {
     expect(h).toContain('<html lang="en" dir="ltr">');
     expect(h).toContain('<title>CELIBERY Power Bank 60,000mAh CEL211 | CELIBERY</title>');
     expect(count(h, /<title>/g)).toBe(1);
-    expect(h).toContain('<meta name="description" content="60,000mAh power bank with 65W USB-C.">');
+    // The product's own summary, then price and stock (fits in one snippet).
+    expect(h).toContain('<meta name="description" content="60,000mAh power bank with 65W USB-C. SAR 324.95 including VAT – in stock.">');
+    expect(h).toContain('<meta name="twitter:title" content="CELIBERY Power Bank 60,000mAh CEL211 | CELIBERY">');
     expect(count(h, /<h1>/g)).toBe(1);
     expect(h).toContain('<h1>CELIBERY Power Bank 60,000mAh CEL211</h1>');
     expect(h).toMatch(/<link rel="canonical" href="https?:\/\/[^"]+\/en\/p\/celibery-power-bank-60000mah-cel211">/);
@@ -71,6 +76,13 @@ describe('server-rendered pages for crawlers', () => {
     const product = ld['@graph'].find((x) => x['@type'] === 'Product')!;
     expect(product).toMatchObject({ name: 'CELIBERY Power Bank 60,000mAh CEL211', sku: 'SEO-PB-1', mpn: 'CEL211', brand: { name: 'CELIBERY' } });
     expect(product.offers).toMatchObject({ price: '324.95', priceCurrency: 'SAR', availability: 'https://schema.org/InStock' });
+    // Shipping and returns come from Settings (free delivery and the return window by default).
+    expect(product.offers).toMatchObject({
+      shippingDetails: { shippingRate: { value: '0.00', currency: 'SAR' }, shippingDestination: { addressCountry: 'SA' } },
+      hasMerchantReturnPolicy: { applicableCountry: 'SA', returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow' },
+    });
+    // The seller the offer points to is defined on the same page.
+    expect(ld['@graph'].some((x) => x['@id'] === (product.offers as { seller: { '@id': string } }).seller['@id'])).toBe(true);
     const crumbs = ld['@graph'].find((x) => x['@type'] === 'BreadcrumbList') as { itemListElement: { name: string }[] };
     expect(crumbs.itemListElement.map((x) => x.name)).toEqual(['Home', 'All products', 'Power Banks', 'CELIBERY Power Bank 60,000mAh CEL211']);
     // Internal links: categories in the header, policies in the footer, the category and the other language.
@@ -99,14 +111,16 @@ describe('server-rendered pages for crawlers', () => {
     }
   });
 
-  it('home: Organization, WebSite search box; categories and products linked', async () => {
+  it('home: Organization and WebSite (no retired sitelinks search box); categories and products linked', async () => {
     const r = await bot('/en', GPTBOT);
     expect(r.status).toBe(200);
     const ld = ldOf(r.text)!;
     const types = ld['@graph'].map((x) => x['@type']);
     expect(types).toEqual(expect.arrayContaining(['Organization', 'WebSite']));
-    const site = ld['@graph'].find((x) => x['@type'] === 'WebSite') as { potentialAction: { target: { urlTemplate: string } } };
-    expect(site.potentialAction.target.urlTemplate).toMatch(/\/en\/search\?q=\{search_term_string\}$/);
+    const site = ld['@graph'].find((x) => x['@type'] === 'WebSite') as { potentialAction?: unknown };
+    expect(site.potentialAction).toBeUndefined();
+    // The homepage title starts with the brand and is not suffixed twice.
+    expect(r.text).toContain('<title>CELIBERY Saudi Arabia – Chargers, Power Banks, Cables &amp; Audio</title>');
     expect(count(r.text, /<h1>/g)).toBe(1);
     expect(r.text).toMatch(/href="[^"]+\/en\/c\/power-banks"/);
     expect(r.text).toMatch(/href="[^"]+\/en\/p\/celibery-power-bank-60000mah-cel211"/);
@@ -116,11 +130,13 @@ describe('server-rendered pages for crawlers', () => {
     const c = await bot('/en/c/power-banks');
     expect(c.status).toBe(200);
     expect(c.text).toContain('<h1>Power Banks</h1>');
+    expect(c.text).toContain('<title>Power Banks in Saudi Arabia – Shop Online | CELIBERY</title>');
     const ld = ldOf(c.text)!;
     const page = ld['@graph'].find((x) => x['@type'] === 'CollectionPage') as { mainEntity: { itemListElement: { url: string }[] } };
     expect(page.mainEntity.itemListElement.some((x) => x.url.endsWith(`/en/p/${slug}`))).toBe(true);
     const s = await bot('/en/shop');
     expect(s.text).toContain('<h1>All products</h1>');
+    expect(s.text).toContain('<title>All Products – Chargers, Power Banks, Cables &amp; Audio | CELIBERY</title>');
     expect(s.text).toMatch(/<meta name="description" content="Shop CELIBERY in Saudi Arabia: [^"]+">/);
   });
 
@@ -175,5 +191,23 @@ describe('sitemap and AI catalogue', () => {
     expect(full.text).toContain('- SKU: SEO-PB-1 · Model: CEL211');
     expect(full.text).not.toMatch(/DEMO-/); // sample products are not presented as real offers
     expect((await request(app).get('/llms.txt')).text).toMatch(/\/llms-full\.txt\)/);
+  });
+});
+
+describe('SEO copy', () => {
+  it('the storefront uses the same title and description formulas as the server render', () => {
+    const read = (p: string) => fs.readFileSync(path.join(__dirname, p), 'utf8');
+    expect(read('../../client/src/lib/seoCopy.ts')).toBe(read('../src/modules/seo/copy.ts'));
+  });
+
+  it('keeps descriptions within one snippet and titles readable', () => {
+    for (const lang of ['ar', 'en'] as const) {
+      expect(seoCopy.homeDescription(lang).length).toBeLessThanOrEqual(160);
+      expect(seoCopy.homeTitle(lang).length).toBeLessThanOrEqual(65);
+      expect(seoCopy.productDescription(lang, { name: 'X', text: 'a '.repeat(200), price: 9900, inStock: true }).length).toBeLessThanOrEqual(158);
+      expect(seoCopy.productDescription(lang, { name: 'Cable 1m', text: '', price: 3900, inStock: false })).toContain(lang === 'ar' ? '39.00 ر.س' : 'SAR 39.00');
+    }
+    expect(seoCopy.productTitle('en', 'Cable 1m')).toBe('Cable 1m – Price in Saudi Arabia');
+    expect(seoCopy.productTitle('en', 'A very long product name that already says everything')).toBe('A very long product name that already says everything');
   });
 });

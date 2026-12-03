@@ -97,6 +97,7 @@ export function CheckoutReturn() {
 /** Development sandbox "hosted payment page". Never available in production (server 404s). */
 export function SandboxPay() {
   const { t, lang } = useI18n();
+  useSeo(t.sandbox.title, undefined, { noindex: true });
   const { ref } = useParams();
   const nav = useNavigate();
   const [p, setP] = useState<{ amount: number; method: string; orderNumber: string; status: string } | null>(null);

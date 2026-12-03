@@ -22,6 +22,7 @@ import { accountRoutes } from './modules/account/account.routes';
 import { adminRoutes } from './modules/admin';
 import { authRoutes } from './modules/auth/auth.routes';
 import { llms, llmsFull, robots, sitemap } from './modules/catalog/catalog.controller';
+import { legacyRedirects } from './modules/seo/legacy-redirects';
 import { prerender } from './modules/seo/prerender';
 import { catalogRoutes } from './modules/catalog/catalog.routes';
 import { blogRoutes } from './modules/blog/blog.routes';
@@ -198,6 +199,11 @@ export function createApp(opts: { serveClient?: string } = {}): Express {
   app.use('/api/me', accountRoutes);
   app.use('/api/admin', invalidatePublicCacheOnAdminWrite, adminRoutes);
   app.use('/api', notFoundHandler);
+
+  // Old Shopify URLs (/products/…, /collections/…, /pages/…, /policies/…, /blogs/…): permanent 301 to
+  // the matching new page, or a real 404 when there is none (modules/seo/legacy-redirects.ts).
+  const clientDir = opts.serveClient && fs.existsSync(opts.serveClient) ? opts.serveClient : undefined;
+  app.get(/^\/(products|collections|pages|policies|blogs|search|cart|account)(\/.*)?$/i, legacyRedirects(clientDir));
 
   // Crawlers (search, AI assistants, link previews) get server-rendered pages (modules/seo/prerender.ts).
   // On Vercel only crawlers are routed here; on a single server people fall through to the storefront.

@@ -5,6 +5,7 @@ import { useMoney } from '../state/currency';
 import { useSettings } from '../state/settings';
 import { DimensionalIcon } from '../three-d/DimensionalIcon';
 import { Icon } from './Icon';
+import { useSeo } from '../lib/useSeo';
 
 export function Price({ price, compareAt, className = '' }: { price: number; compareAt?: number | null; className?: string }) {
   const { lang } = useI18n();
@@ -59,8 +60,10 @@ export function ErrorState({ onRetry, message }: { onRetry?: () => void; message
   );
 }
 
+/** Also used by pages whose item is missing: those pass noindex to their own useSeo (it runs after this one). */
 export function NotFound() {
   const { t, p } = useI18n();
+  useSeo(t.common.notFound, undefined, { noindex: true });
   return (
     <div className="container not-found">
       <div className="nf3d ltr" aria-hidden="true">

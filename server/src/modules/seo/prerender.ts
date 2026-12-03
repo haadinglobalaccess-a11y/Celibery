@@ -10,6 +10,7 @@ import * as catalog from '../catalog/catalog.service';
 import { publicFaqPage } from '../faq/faq.service';
 import { policyVars, renderPolicyText } from '../catalog/policy-vars';
 import { isBot } from './bots';
+import { TITLE_SUFFIX, clipText, sarText, seoCopy } from './copy';
 
 /**
  * Server-rendered pages for crawlers (SEO, AEO, GEO).
@@ -30,6 +31,8 @@ type Crumb = { name: string; path: string };
 type Built = {
   status: number;
   title: string;
+  /** The title is already complete (homepage): no " | CELIBERY" suffix. */
+  fullTitle?: boolean;
   description: string;
   h1?: string;
   body: string;
@@ -154,11 +157,8 @@ export function richHtml(s: string) {
   return out.join('');
 }
 
-const clip = (s: string, n = 158) => {
-  const t = plain(s).replace(/\s+/g, ' ');
-  return t.length <= n ? t : `${t.slice(0, n - 1).replace(/\s+\S*$/, '')}…`;
-};
-const sar = (halalas: number, lang: Lang) => (lang === 'ar' ? `${(halalas / 100).toFixed(2)} ر.س` : `SAR ${(halalas / 100).toFixed(2)}`);
+const clip = (s: string, n = 158) => clipText(plain(s), n);
+const sar = sarText;
 const abs = (url: string | undefined | null, base: string) => {
   if (!url) return '';
   try {
@@ -201,9 +201,6 @@ const T = {
     heroTitle: 'طاقة تواكب يومك',
     heroSubtitle: 'شواحن وباور بانك وكابلات وسماعات مصممة للاستخدام اليومي في المملكة.',
     story: 'سيليبري إنترناشونال علامة تجارية متخصصة في إكسسوارات الشحن والتقنية للسوق السعودي.',
-    shopDesc: (cats: string) => `تسوق منتجات سيليبري في السعودية: ${cats}. الأسعار بالريال شاملة الضريبة.`,
-    catDesc: (name: string, n: number) => `تسوق ${name} من سيليبري في السعودية — ${n} منتج، الأسعار بالريال شاملة الضريبة.`,
-    prodDesc: (name: string, price: string) => `${name} من سيليبري. السعر ${price} شامل الضريبة.`,
     notFound: 'الصفحة غير موجودة',
     notFoundText: 'لم نعثر على هذه الصفحة. تصفح المنتجات أو عد إلى الرئيسية.',
     other: 'English',
@@ -243,9 +240,6 @@ const T = {
     heroTitle: 'Power that keeps up with your day',
     heroSubtitle: 'Chargers, power banks, cables and audio designed for everyday life in Saudi Arabia.',
     story: 'CELIBERY International is a charging and tech accessories brand for the Saudi market.',
-    shopDesc: (cats: string) => `Shop CELIBERY in Saudi Arabia: ${cats}. Prices in SAR including VAT.`,
-    catDesc: (name: string, n: number) => `Shop CELIBERY ${name} in Saudi Arabia — ${n} products, prices in SAR including VAT.`,
-    prodDesc: (name: string, price: string) => `${name} by CELIBERY. ${price} including VAT.`,
     notFound: 'Page not found',
     notFoundText: 'We could not find this page. Browse the products or go back to the homepage.',
     other: 'العربية',
@@ -281,18 +275,85 @@ const itemListLd = (items: ListProduct[], lang: Lang, base: string, name: string
 
 // ---- pages -----------------------------------------------------------------------------------
 
+type SettingsT = Awaited<ReturnType<typeof getSettings>>;
+
+/** The store as an entity: every page links to it (Offer seller, publisher) by @id. Only real settings. */
+function organizationLd(settings: SettingsT, lang: Lang, base: string) {
+  const b = settings?.business;
+  const name = L(b?.name as Loc, lang) || 'CELIBERY International';
+  const social = Object.values((b as { social?: Record<string, string> } | undefined)?.social ?? {}).filter((v) => typeof v === 'string' && /^https?:\/\//.test(v));
+  const logo = abs((settings?.brand as { logoUrl?: string } | undefined)?.logoUrl, base) || `${base}/brand/celibery-logo-480.png`;
+  const legal = L((b as { legalName?: Loc } | undefined)?.legalName, lang);
+  return {
+    '@type': 'Organization',
+    '@id': `${base}/#organization`,
+    name,
+    ...(legal ? { legalName: legal } : {}),
+    url: `${base}/${lang}`,
+    logo,
+    ...(social.length ? { sameAs: social } : {}),
+    ...(b?.email || b?.phone
+      ? { contactPoint: { '@type': 'ContactPoint', contactType: 'customer service', areaServed: 'SA', availableLanguage: ['ar', 'en'], ...(b?.email ? { email: b.email } : {}), ...(b?.phone ? { telephone: b.phone } : {}) } }
+      : {}),
+  };
+}
+
+const websiteLd = (lang: Lang, base: string, name: string) => ({
+  '@type': 'WebSite',
+  '@id': `${base}/#website`,
+  name,
+  url: `${base}/${lang}`,
+  inLanguage: lang === 'ar' ? 'ar-SA' : 'en-SA',
+  publisher: { '@id': `${base}/#organization` },
+});
+
+/**
+ * Shipping and returns for Product offers (Google merchant listings), only from what Settings
+ * enforce at checkout. Delivery zones with their own fees make the cost vary by city: then no
+ * shipping rate is claimed.
+ */
+function offerPolicyLd(settings: SettingsT, price: number, currency: string) {
+  const c = (settings?.commerce ?? {}) as {
+    freeDelivery?: boolean;
+    deliveryFee?: number;
+    freeDeliveryThreshold?: number | null;
+    returnsEnabled?: boolean;
+    returnWindowDays?: number;
+    shippingZones?: { active?: boolean; freeDelivery?: boolean; deliveryFee?: number }[];
+  };
+  const out: Record<string, unknown> = {};
+  const zonesWithFees = (c.shippingZones ?? []).some((z) => z.active !== false && !z.freeDelivery && Number(z.deliveryFee) > 0);
+  let rate: number | null = null;
+  if (!zonesWithFees) {
+    if (c.freeDelivery) rate = 0;
+    else if (c.freeDeliveryThreshold && price >= c.freeDeliveryThreshold) rate = 0;
+    else if (Number(c.deliveryFee) > 0) rate = Number(c.deliveryFee);
+  }
+  if (rate !== null) {
+    out.shippingDetails = {
+      '@type': 'OfferShippingDetails',
+      shippingRate: { '@type': 'MonetaryAmount', value: (rate / 100).toFixed(2), currency },
+      shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'SA' },
+    };
+  }
+  const days = Number(c.returnWindowDays ?? 0);
+  if (c.returnsEnabled === false) out.hasMerchantReturnPolicy = { '@type': 'MerchantReturnPolicy', applicableCountry: 'SA', returnPolicyCategory: 'https://schema.org/MerchantReturnNotPermitted' };
+  else if (days > 0)
+    out.hasMerchantReturnPolicy = { '@type': 'MerchantReturnPolicy', applicableCountry: 'SA', returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow', merchantReturnDays: days };
+  return out;
+}
+
 type Ctx = { lang: Lang; base: string; settings: Awaited<ReturnType<typeof getSettings>>; categories: Awaited<ReturnType<typeof catalog.listCategories>> };
 
 async function homePage(c: Ctx): Promise<Built> {
   const { lang, base, settings } = c;
   const t = T[lang];
   const seoTitle = L(settings?.seo?.title as Loc, lang);
-  const desc = L(settings?.seo?.description as Loc, lang) || L(settings?.business?.description as Loc, lang) || t.heroSubtitle;
+  const desc = L(settings?.seo?.description as Loc, lang) || seoCopy.homeDescription(lang);
   const [featured, faq] = await Promise.all([activeProducts({}, 24), publicFaqPage().catch(() => null)]);
   const story = L((settings?.homepage as { brandStory?: Loc } | undefined)?.brandStory, lang) || t.story;
   const faqs = (faq?.items ?? []).filter((f) => L(f.question, lang) && L(f.answer, lang)).slice(0, 8);
   const name = L(settings?.business?.name as Loc, lang) || 'CELIBERY International';
-  const social = Object.values((settings?.business as { social?: Record<string, string> } | undefined)?.social ?? {}).filter((v) => typeof v === 'string' && /^https?:\/\//.test(v));
   const logo = abs((settings?.brand as { logoUrl?: string } | undefined)?.logoUrl, base);
   const body = [
     `<p>${esc(desc)}</p>`,
@@ -303,32 +364,14 @@ async function homePage(c: Ctx): Promise<Built> {
   ].join('');
   return {
     status: 200,
-    title: seoTitle || `${name} — ${t.heroTitle}`,
+    title: seoTitle || seoCopy.homeTitle(lang),
+    fullTitle: true,
     description: clip(desc),
-    h1: seoTitle || t.heroTitle,
+    h1: seoTitle || seoCopy.homeTitle(lang),
     body,
     image: logo || undefined,
     ld: [
-      {
-        '@type': 'Organization',
-        '@id': `${base}/#organization`,
-        name,
-        url: `${base}/${lang}`,
-        ...(logo ? { logo } : {}),
-        ...(social.length ? { sameAs: social } : {}),
-        ...(settings?.business?.email || settings?.business?.phone
-          ? { contactPoint: { '@type': 'ContactPoint', contactType: 'customer service', areaServed: 'SA', availableLanguage: ['ar', 'en'], ...(settings?.business?.email ? { email: settings.business.email } : {}), ...(settings?.business?.phone ? { telephone: settings.business.phone } : {}) } }
-          : {}),
-      },
-      {
-        '@type': 'WebSite',
-        '@id': `${base}/#website`,
-        name,
-        url: `${base}/${lang}`,
-        inLanguage: lang === 'ar' ? 'ar-SA' : 'en-SA',
-        publisher: { '@id': `${base}/#organization` },
-        potentialAction: { '@type': 'SearchAction', target: { '@type': 'EntryPoint', urlTemplate: `${base}/${lang}/search?q={search_term_string}` }, 'query-input': 'required name=search_term_string' },
-      },
+      websiteLd(lang, base, name),
       ...(faqs.length ? [{ '@type': 'FAQPage', mainEntity: faqs.map((f) => ({ '@type': 'Question', name: L(f.question, lang), acceptedAnswer: { '@type': 'Answer', text: plain(L(f.answer, lang)) } })) }] : []),
     ],
   };
@@ -338,10 +381,10 @@ async function shopPage(c: Ctx): Promise<Built> {
   const { lang, base } = c;
   const t = T[lang];
   const items = await activeProducts();
-  const desc = t.shopDesc(c.categories.map((x) => L(x.name as Loc, lang)).filter(Boolean).join(lang === 'ar' ? '، ' : ', '));
+  const desc = seoCopy.shopDescription(lang, c.categories.map((x) => L(x.name as Loc, lang)));
   return {
     status: 200,
-    title: t.shop,
+    title: seoCopy.shopTitle(lang),
     description: clip(desc),
     h1: t.shop,
     body: `<p>${esc(desc)}</p><nav aria-label="${esc(t.categories)}"><ul>${c.categories.map((x) => `<li><a href="${base}/${lang}/c/${esc(x.slug)}">${esc(L(x.name as Loc, lang))}</a></li>`).join('')}</ul></nav>${productList(items, lang, base)}`,
@@ -358,13 +401,13 @@ async function categoryPage(c: Ctx, slug: string): Promise<Built | null> {
   const items = await activeProducts({ category: cat._id });
   const name = L(cat.name as Loc, lang);
   const own = L((cat as { description?: Loc }).description, lang);
-  const desc = own || t.catDesc(name, items.length);
+  const desc = own || seoCopy.categoryDescription(lang, name, items.length);
   const seo = (cat as { seo?: { title?: Loc; description?: Loc } }).seo;
   const others = c.categories.filter((x) => x.slug !== slug);
   return {
     status: 200,
-    title: L(seo?.title, lang) || name,
-    description: clip(L(seo?.description, lang) || desc),
+    title: L(seo?.title, lang) || seoCopy.categoryTitle(lang, name),
+    description: clip(L(seo?.description, lang) || (own ? own : desc)),
     h1: name,
     body: `${paras(desc)}${productList(items, lang, base)}${others.length ? `<nav aria-label="${esc(t.categories)}"><h2>${esc(t.categories)}</h2><ul>${others.map((x) => `<li><a href="${base}/${lang}/c/${esc(x.slug)}">${esc(L(x.name as Loc, lang))}</a></li>`).join('')}</ul></nav>` : ''}`,
     image: (cat as { image?: { url?: string } }).image?.url || items[0]?.images?.[0]?.url,
@@ -388,6 +431,7 @@ type FullProduct = Awaited<ReturnType<typeof catalog.getProduct>> & {
   sku?: string;
   model?: string;
   price: number;
+  compareAtPrice?: number | null;
   available?: boolean;
   dataSource?: string;
   reviews?: { average?: number; count?: number } | null;
@@ -407,7 +451,7 @@ async function productPage(c: Ctx, slug: string): Promise<Built | null> {
   const price = sar(p.price, lang);
   const short = L(p.shortDescription, lang);
   const long = L(p.description, lang);
-  const desc = L(p.seo?.description, lang) || short || clip(long) || t.prodDesc(name, price);
+  const desc = L(p.seo?.description, lang) || seoCopy.productDescription(lang, { name, text: short || long, price: p.price, inStock: Boolean(p.available) });
   const cat = p.category && typeof p.category === 'object' ? p.category : null;
   const specs = (p.specs ?? []).filter((s) => L(s.label, lang) && L(s.value, lang));
   const images = (p.images ?? []).map((i) => i.url).filter(Boolean);
@@ -436,7 +480,7 @@ async function productPage(c: Ctx, slug: string): Promise<Built | null> {
             sku: p.sku,
             ...(p.model ? { mpn: p.model } : {}),
             brand: { '@type': 'Brand', name: 'CELIBERY' },
-            ...(desc ? { description: clip(long || desc, 5000) } : {}),
+            description: clip(long || short || desc, 5000),
             ...(cat ? { category: L(cat.name, lang) } : {}),
             ...(L(p.attributes?.color?.name, lang) ? { color: L(p.attributes?.color?.name, lang) } : {}),
             image: images.map((u) => abs(u, base)).filter(Boolean),
@@ -446,10 +490,15 @@ async function productPage(c: Ctx, slug: string): Promise<Built | null> {
               url,
               priceCurrency: currency,
               price: (p.price / 100).toFixed(2),
+              // A real "was" price (compare-at) is shown to shoppers as a strikethrough price.
+              ...(p.compareAtPrice && p.compareAtPrice > p.price
+                ? { priceSpecification: { '@type': 'UnitPriceSpecification', priceType: 'https://schema.org/StrikethroughPrice', price: (p.compareAtPrice / 100).toFixed(2), priceCurrency: currency } }
+                : {}),
               availability: p.available ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
               itemCondition: 'https://schema.org/NewCondition',
               seller: { '@id': `${base}/#organization` },
               areaServed: 'SA',
+              ...offerPolicyLd(settings, p.price, currency),
             },
             ...(settings?.reviews?.enabled && p.reviews?.count
               ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: p.reviews.average, reviewCount: p.reviews.count, bestRating: 5, worstRating: 1 } }
@@ -458,7 +507,7 @@ async function productPage(c: Ctx, slug: string): Promise<Built | null> {
         ];
   return {
     status: 200,
-    title: L(p.seo?.title, lang) || name,
+    title: L(p.seo?.title, lang) || seoCopy.productTitle(lang, name),
     description: clip(desc),
     h1: name,
     body,
@@ -482,9 +531,10 @@ async function bundlesPage(c: Ctx): Promise<Built> {
   return {
     status: 200,
     title: t.bundles,
-    description: clip(t.bundlesDesc),
+    description: clip(`${t.bundlesDesc} ${seoCopy.collectionDescription(lang, t.bundles, items.length)}`),
     h1: t.bundles,
-    body: productList(items, lang, base),
+    body: `<p>${esc(t.bundlesDesc)}</p>${productList(items, lang, base)}`,
+    image: items[0]?.images?.[0]?.url,
     crumbs: [{ name: t.bundles, path: '/bundles' }],
     ld: [{ '@type': 'CollectionPage', name: t.bundles, url: `${base}/${lang}/bundles`, mainEntity: itemListLd(items, lang, base, t.bundles) }],
   };
@@ -531,7 +581,16 @@ async function campaignPage(c: Ctx, slug: string): Promise<Built | null> {
   const title = L(camp.title as Loc, lang) || slug;
   const text = L((camp as { description?: Loc }).description, lang) || L((camp as { subtitle?: Loc }).subtitle, lang);
   const items = (camp.products ?? []) as ListProduct[];
-  return { status: 200, title, description: clip(text || title), h1: title, body: `${paras(text)}${productList(items, lang, base)}`, crumbs: [{ name: title, path: `/campaign/${slug}` }] };
+  return {
+    status: 200,
+    title,
+    description: clip(text || seoCopy.collectionDescription(lang, title, items.length)),
+    h1: title,
+    body: `${paras(text)}${productList(items, lang, base)}`,
+    image: (camp as { heroImageUrl?: string }).heroImageUrl || items[0]?.images?.[0]?.url,
+    crumbs: [{ name: title, path: `/campaign/${slug}` }],
+    ld: [{ '@type': 'CollectionPage', name: title, url: `${base}/${lang}/campaign/${slug}`, mainEntity: itemListLd(items, lang, base, title) }],
+  };
 }
 
 async function collectionPage(c: Ctx, slug: string): Promise<Built | null> {
@@ -548,9 +607,10 @@ async function collectionPage(c: Ctx, slug: string): Promise<Built | null> {
   return {
     status: 200,
     title,
-    description: clip(text || title),
+    description: clip(text || seoCopy.collectionDescription(lang, title, items.length)),
     h1: title,
     body: `${paras(text)}${productList(items, lang, base)}`,
+    image: (col as { image?: { url?: string } }).image?.url || items[0]?.images?.[0]?.url,
     crumbs: [{ name: title, path: `/collection/${slug}` }],
     ld: [{ '@type': 'CollectionPage', name: title, url: `${base}/${lang}/collection/${slug}`, mainEntity: itemListLd(items, lang, base, title) }],
   };
@@ -695,7 +755,15 @@ export async function buildPage(lang: Lang, rest: string, base: string): Promise
     else if (a === 'collection') page = await collectionPage(c, b);
     else if (a === 'blog') page = await blogPostPage(c, b);
   }
-  if (page) return page;
+  if (page) {
+    // Every indexable page carries the store entity, so @id references (seller, publisher) resolve.
+    if (page.status === 200 && !page.noindex) {
+      const site = websiteLd(lang, base, L(settings?.business?.name as Loc, lang) || 'CELIBERY International');
+      const has = (id: string) => (page!.ld ?? []).some((n) => n['@id'] === id);
+      page.ld = [organizationLd(settings, lang, base), ...(has(`${base}/#website`) ? [] : [site]), ...(page.ld ?? [])];
+    }
+    return page;
+  }
   const t = T[lang];
   return { status: 404, title: t.notFound, description: t.notFoundText, h1: t.notFound, body: `<p>${esc(t.notFoundText)}</p>`, noindex: true };
 }
@@ -724,8 +792,9 @@ const ldScript = (data: unknown, id: string) => `<script type="application/ld+js
 export function renderHtml(template: string, page: Built, opts: { lang: Lang; rest: string; base: string; header: string; footer: string }) {
   const { lang, rest, base } = opts;
   const url = `${base}/${lang}${rest}`;
-  const fullTitle = page.title ? `${page.title} | CELIBERY` : 'CELIBERY International';
-  const img = abs(page.image, base);
+  const fullTitle = page.title ? (page.fullTitle ? page.title : `${page.title}${TITLE_SUFFIX}`) : 'CELIBERY International';
+  // Pages without their own picture share the logo, so links never preview as a blank card.
+  const img = abs(page.image, base) || (page.status === 200 ? `${base}/brand/celibery-logo-480.png` : '');
   const head = [
     `<title>${esc(fullTitle)}</title>`,
     page.description ? `<meta name="description" content="${esc(page.description)}">` : '',
@@ -746,7 +815,10 @@ export function renderHtml(template: string, page: Built, opts: { lang: Lang; re
     `<meta property="og:locale:alternate" content="${lang === 'ar' ? 'en_SA' : 'ar_SA'}">`,
     page.description ? `<meta property="og:description" content="${esc(page.description)}">` : '',
     img ? `<meta property="og:image" content="${esc(img)}">` : '',
-    `<meta name="twitter:card" content="${img ? 'summary_large_image' : 'summary'}">`,
+    img ? `<meta property="og:image:alt" content="${esc(page.h1 || page.title)}">` : '',
+    `<meta name="twitter:card" content="${page.image ? 'summary_large_image' : 'summary'}">`,
+    `<meta name="twitter:title" content="${esc(fullTitle)}">`,
+    page.description ? `<meta name="twitter:description" content="${esc(page.description)}">` : '',
   ];
   const graph = [...(page.ld ?? []), ...(page.crumbs?.length ? [breadcrumbLd(page.crumbs, lang, base)] : [])];
   if (graph.length && page.status === 200) head.push(ldScript({ '@context': 'https://schema.org', '@graph': graph }, 'celibery-ssr-ld'));

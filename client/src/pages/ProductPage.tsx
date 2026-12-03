@@ -11,6 +11,7 @@ import { useI18n } from '../i18n/I18n';
 import { colourName, connectorLabel, formatDate, formatInt, L, listSep } from '../lib/format';
 import { useApi } from '../lib/hooks';
 import { absoluteUrl, useSeo } from '../lib/useSeo';
+import { seoCopy } from '../lib/seoCopy';
 import type { ProductDetail } from '../lib/types';
 import { useCart } from '../state/cart';
 import { useMoney } from '../state/currency';
@@ -44,7 +45,9 @@ export default function ProductPage() {
   }, [justAdded]);
 
   const name = data ? L(data.name, lang) : '';
-  const seoDescription = L(data?.seo?.description, lang) || L(data?.shortDescription, lang);
+  const seoDescription =
+    L(data?.seo?.description, lang) ||
+    (data ? seoCopy.productDescription(lang, { name, text: L(data.shortDescription, lang) || L(data.description, lang), price: data.price, inStock: Boolean(data.available) }) : undefined);
   // schema.org Product built only from stored product data. Sample (demo) products are not real
   // offers, so they get none; ratings only appear once genuine approved reviews exist.
   const jsonLd =
@@ -72,7 +75,7 @@ export default function ProductPage() {
             : {}),
         }
       : null;
-  useSeo(L(data?.seo?.title, lang) || name, seoDescription, { type: 'product', image: data?.images?.[0]?.url, jsonLd });
+  useSeo(L(data?.seo?.title, lang) || (name ? seoCopy.productTitle(lang, name) : ''), seoDescription, { type: 'product', image: data?.images?.[0]?.url, jsonLd, noindex: error?.status === 404 });
 
   if (error?.status === 404) return <NotFound />;
   if (error) return <ErrorState onRetry={reload} />;

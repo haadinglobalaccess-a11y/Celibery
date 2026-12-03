@@ -24,15 +24,32 @@ Structured data per page:
 
 | Page | JSON-LD |
 |---|---|
-| Home | Organization, WebSite with SearchAction (sitelinks search box), FAQPage (top FAQs) |
+| Every indexable page | Organization (`#organization`) and WebSite, so Offer `seller` and `publisher` references resolve |
+| Home | FAQPage (top FAQs; Google no longer shows FAQ rich results, the answers still help AI search). No SearchAction: Google retired the sitelinks search box |
 | Shop, category, collection, bundles | CollectionPage + ItemList, BreadcrumbList |
-| Product | Product (brand, SKU, model/MPN, images, specs, Offer with SAR price and stock, rating only from real approved reviews), BreadcrumbList |
+| Product | Product (brand, SKU, model/MPN, images, specs, Offer with SAR price and stock, strikethrough price when a real compare-at price exists, shipping rate and return policy from Settings, rating only from real approved reviews), BreadcrumbList |
 | FAQ | FAQPage |
 | About / Contact | AboutPage / ContactPage |
 
 Sample (demo) products never get Product/Offer data.
 
 In the app, `client/src/lib/useSeo.ts` keeps the same head tags up to date while people navigate.
+
+### Titles and descriptions
+
+One set of formulas for crawlers and the app: `server/src/modules/seo/copy.ts`, copied byte for byte
+to `client/src/lib/seoCopy.ts` (a test fails if they differ; edit one, copy it to the other).
+
+| Page | Title (then ` | CELIBERY`) | Description |
+|---|---|---|---|
+| Home | `CELIBERY Saudi Arabia – Chargers, Power Banks, Cables & Audio` (no suffix) | Store summary with SAR/VAT |
+| Shop | `All Products – Chargers, Power Banks, Cables & Audio` | Category list, SAR incl. VAT |
+| Category | `<Name> in Saudi Arabia – Shop Online` | Category description, else template with product count |
+| Product | `<Name> – Price in Saudi Arabia` (names over 32 characters stand alone) | Short description + price incl. VAT + stock when it fits |
+| Collection / campaign | Its title | Its description, else template with product count |
+
+Admin SEO fields (Settings → SEO for the homepage, category and product SEO title/description) always win.
+Pages without their own image share `/brand/celibery-logo-480.png` in link previews.
 
 ## 2. Sitemap, robots and AI files
 
