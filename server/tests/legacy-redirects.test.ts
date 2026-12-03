@@ -1,0 +1,87 @@
+import request from 'supertest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { Category, Product } from '../src/models';
+import { app, createStaff, useDatabase } from './helpers';
+
+useDatabase();
+
+const get = (p: string) => request(app).get(p).redirects(0);
+
+describe('old Shopify URLs redirect permanently to the new storefront (SEO migration)', () => {
+  const handle = 'cel-10-22-5w-10000-mah-powerbank';
+  beforeAll(async () => {
+    const admin = await createStaff('admin');
+    const cat = await Category.findOne({ slug: 'power-banks' }).lean();
+    const r = await admin.post('/api/admin/products').send({
+      sku: 'LEG-PB-10',
+      slug: handle,
+      model: 'CEL10',
+      category: String(cat!._id),
+      price: 99,
+      stock: 5,
+      status: 'active',
+      name: { ar: 'باور بانك', en: 'Power Bank 10,000mAh CEL10' },
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    await admin.post('/api/admin/products').send({
+      sku: 'LEG-DRAFT',
+      slug: 'old-draft-product',
+      category: String(cat!._id),
+      price: 10,
+      stock: 1,
+      status: 'draft',
+      name: { ar: 'مسودة', en: 'Draft' },
+    });
+  });
+
+  it('product handles (also nested under a collection) go to the English product page', async () => {
+    for (const p of [`/products/${handle}`, `/products/${handle}/`, `/collections/power-banks/products/${handle}`]) {
+      const r = await get(p);
+      expect(r.status, p).toBe(301);
+      expect(r.headers.location).toBe(`/en/p/${handle}`);
+    }
+  });
+
+  it('drops Shopify parameters but keeps campaign tags', async () => {
+    const r = await get(`/products/${handle}?variant=4455&utm_source=instagram`);
+    expect(r.status).toBe(301);
+    expect(r.headers.location).toBe(`/en/p/${handle}?utm_source=instagram`);
+  });
+
+  it('collections, pages, policies and the blog map to their new pages', async () => {
+    const cases: [string, string][] = [
+      ['/collections/power-banks', '/en/c/power-banks'],
+      ['/collections/cables', '/en/c/cables'],
+      ['/collections/packages', '/en/bundles'],
+      ['/collections/frontpage', '/en'],
+      ['/collections/all', '/en/shop'],
+      ['/pages/about-us', '/en/about'],
+      ['/pages/contact', '/en/contact'],
+      ['/pages/home', '/en'],
+      ['/policies/refund-policy', '/en/page/refunds'],
+      ['/policies/privacy-policy', '/en/page/privacy'],
+      ['/policies/shipping-policy', '/en/page/shipping'],
+      ['/policies/terms-of-service', '/en/page/terms'],
+      ['/blogs/news', '/en/blog'],
+      ['/search?q=charger', '/en/search?q=charger'],
+    ];
+    for (const [from, to] of cases) {
+      const r = await get(from);
+      expect(r.status, from).toBe(301);
+      expect(r.headers.location, from).toBe(to);
+    }
+  });
+
+  it('an old URL with no live page answers 404 (no soft-404 redirect to the homepage)', async () => {
+    for (const p of ['/products/never-existed', '/products/old-draft-product', '/collections/no-such-collection', '/blogs/news/missing-post', '/pages/unknown']) {
+      const r = await get(p);
+      expect(r.status, p).toBe(404);
+      expect(r.headers['x-robots-tag'], p).toBe('noindex');
+    }
+  });
+
+  it('leaves the API and new storefront paths alone', async () => {
+    expect((await get('/api/health/live')).status).toBe(200);
+    expect(await Product.exists({ slug: handle })).toBeTruthy();
+  });
+});

@@ -10,6 +10,7 @@ import { colourName, connectorLabel, formatInt, L, placeholderFor } from '../lib
 import { cloudinaryAt, responsiveImg } from '../lib/media';
 import { useApi, useCached } from '../lib/hooks';
 import { useSeo } from '../lib/useSeo';
+import { seoCopy } from '../lib/seoCopy';
 import type { Category, Collection, Facets, ProductCardData } from '../lib/types';
 import { storeCopy } from '../storefront/copy';
 import { TrustStrip } from '../storefront/TrustStrip';
@@ -240,11 +241,27 @@ export default function Shop({ mode, collectionSlug }: { mode: Mode; collectionS
         : mode === 'search'
           ? t.shop.searchFor(q)
           : t.shop.title;
-  useSeo(
-    title || t.shop.title,
-    mode === 'category' ? L(cat.data?.category.description, lang) || (title ? t.shop.metaCategory(title) : undefined) : mode === 'all' ? t.shop.metaAll : mode === 'collection' ? L(col.data?.description, lang) || (colSlug === 'bundles' ? t.home.bundlesText : undefined) : undefined,
-    { noindex: mode === 'search' },
-  );
+  // Same title and description formulas as the server render for crawlers (lib/seoCopy.ts).
+  const { data: allCategories } = useCached<Category[]>('/api/categories');
+  const catSeo = cat.data?.category.seo;
+  const seoTitle =
+    mode === 'category'
+      ? L(catSeo?.title, lang) || (title ? seoCopy.categoryTitle(lang, title) : '')
+      : mode === 'all'
+        ? seoCopy.shopTitle(lang)
+        : title;
+  const seoDescription =
+    mode === 'category'
+      ? L(catSeo?.description, lang) || L(cat.data?.category.description, lang) || (title ? seoCopy.categoryDescription(lang, title, cat.data?.category.productCount) : undefined)
+      : mode === 'all'
+        ? seoCopy.shopDescription(lang, (allCategories ?? []).map((x) => L(x.name, lang)))
+        : mode === 'collection'
+          ? L(col.data?.description, lang) || (colSlug === 'bundles' ? t.home.bundlesText : title ? seoCopy.collectionDescription(lang, title, col.data?.products?.length) : undefined)
+          : undefined;
+  useSeo(seoTitle || t.shop.title, seoDescription, {
+    noindex: mode === 'search' || (mode === 'category' && cat.error?.status === 404) || Boolean(colSlug && col.error?.status === 404),
+    image: mode === 'category' ? cat.data?.category.image?.url : mode === 'collection' ? col.data?.image?.url : undefined,
+  });
 
   if ((mode === 'category' && cat.error?.status === 404) || (colSlug && col.error?.status === 404)) return <NotFound />;
 

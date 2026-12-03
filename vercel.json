@@ -31,6 +31,14 @@
       "destination": "/api/index"
     },
     {
+      "source": "/(products|collections|pages|policies|blogs)/(.*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/(products|collections|search|cart|account)",
+      "destination": "/api/index"
+    },
+    {
       "source": "/",
       "has": [
         {

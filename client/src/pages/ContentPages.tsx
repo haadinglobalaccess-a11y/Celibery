@@ -7,6 +7,7 @@ import { cloudinarySrcSet, responsiveImg } from '../lib/media';
 import { useApi } from '../lib/hooks';
 import { Markdown, markdownToText } from '../lib/markdown';
 import { useSeo } from '../lib/useSeo';
+import { seoCopy } from '../lib/seoCopy';
 import type { Campaign, Localized } from '../lib/types';
 
 export function PolicyPage() {
@@ -29,6 +30,7 @@ export function PolicyPage() {
           isPartOf: { '@type': 'WebSite', name: 'CELIBERY', url: typeof window !== 'undefined' ? `${window.location.origin}/${lang}` : undefined },
         }
       : null,
+    noindex: error?.status === 404,
   });
   if (error?.status === 404) return <NotFound />;
   if (error) return <ErrorState onRetry={reload} />;
@@ -56,7 +58,10 @@ export function CampaignPage() {
   const { slug } = useParams();
   const { t, lang, p } = useI18n();
   const { data, error, loading, reload } = useApi<Campaign>(`/api/campaigns/${slug}`);
-  useSeo(L(data?.title, lang), L(data?.description, lang));
+  useSeo(L(data?.title, lang), L(data?.description, lang) || (data ? seoCopy.collectionDescription(lang, L(data.title, lang), data.products?.length) : undefined), {
+    image: data?.heroImageUrl || data?.products?.[0]?.images?.[0]?.url,
+    noindex: error?.status === 404,
+  });
   if (error?.status === 404) return <NotFound />;
   if (error) return <ErrorState onRetry={reload} />;
   if (loading || !data) return <Spinner />;

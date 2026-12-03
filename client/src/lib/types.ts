@@ -12,6 +12,7 @@ export type Category = {
   image?: Image;
   filters: string[];
   productCount?: number;
+  seo?: { title?: Localized; description?: Localized };
 };
 
 export type ProductCardData = {
