@@ -58,7 +58,8 @@ test.describe.serial('production readiness', () => {
     });
     expect(r.ok()).toBeTruthy();
     await page.goto('/en');
-    await expect(page).toHaveTitle('CELIBERY Store | CELIBERY');
+    // An admin homepage title is used as written (it already names the store): no " | CELIBERY" suffix.
+    await expect(page).toHaveTitle('CELIBERY Store');
     await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', 'Chargers and power banks in Saudi Arabia.');
     const ld = JSON.parse((await page.locator('#celibery-page-ld').textContent()) ?? '{}');
     expect(ld['@type']).toBe('Organization');
