@@ -126,10 +126,17 @@ export async function submitReview(req: Request, res: Response) {
 /** User agents of AI assistants / AI search crawlers controlled by Admin → Settings → SEO. */
 export const AI_CRAWLERS = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'Google-Extended', 'PerplexityBot', 'ClaudeBot', 'Claude-SearchBot', 'anthropic-ai', 'CCBot', 'Applebot-Extended'];
 
-/** robots.txt built from the saved SEO settings (Q37) — replaces the former static file. */
+/**
+ * robots.txt built from the saved SEO settings (Q37) — replaces the former static file.
+ *
+ * Pages are never blocked here: private pages (cart, checkout, account, admin) carry noindex, and a
+ * crawler must be allowed to fetch them to see it. The public read API stays crawlable because
+ * Google renders the storefront with JavaScript and needs its data; only the signed-in API areas
+ * are disallowed. API responses carry X-Robots-Tag: noindex (app.ts), so they are never listed.
+ */
 export function robotsTxt(allowAiCrawlers: boolean, siteUrl: string): string {
   const base = siteUrl.replace(/\/$/, '');
-  const privatePaths = ['/admin', '/api/', '/*/checkout', '/*/account'];
+  const privatePaths = ['/api/admin/', '/api/me/', '/api/auth/'];
   const lines = ['# CELIBERY International', 'User-agent: *', 'Allow: /', ...privatePaths.map((p) => `Disallow: ${p}`), ''];
   for (const bot of AI_CRAWLERS) {
     lines.push(`User-agent: ${bot}`);
@@ -294,21 +301,35 @@ export async function llms(_req: Request, res: Response) {
 
 const xmlEsc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!);
 
-export async function sitemap(_req: Request, res: Response) {
+/** One sitemap file holds at most 50,000 URLs; each entry here is two (Arabic and English). */
+export const SITEMAP_ENTRIES_PER_FILE = 20_000;
+
+/**
+ * Every indexable public page, once per language. Mirrors the crawler pages' index rules
+ * (modules/seo/prerender.ts): no sample (demo) products, no empty categories or collections, and
+ * /collection/bundles is left to /bundles. Private pages (cart, checkout, account…) never appear.
+ */
+async function sitemapEntries(): Promise<string[]> {
   const now = new Date();
-  const [cats, prods, pages, collections, campaigns, posts] = await Promise.all([
+  const [cats, prods, pages, collections, campaigns, posts, filledCats] = await Promise.all([
     Category.find({ active: true }).select('slug updatedAt').lean(),
-    Product.find({ status: 'active' }).select('slug updatedAt images name').lean(),
+    Product.find({ status: 'active', dataSource: { $ne: 'demo' } }).select('slug updatedAt images name').lean(),
     Page.find({ status: 'approved' }).select('slug updatedAt').lean(),
-    ProductCollection.find({ active: true }).select('slug updatedAt').lean(),
+    ProductCollection.find({ active: true, slug: { $ne: 'bundles' } }).select('slug updatedAt').lean(),
     Campaign.find({ active: true, $and: [{ $or: [{ startsAt: null }, { startsAt: { $exists: false } }, { startsAt: { $lte: now } }] }, { $or: [{ endsAt: null }, { endsAt: { $exists: false } }, { endsAt: { $gte: now } }] }] })
       .select('slug updatedAt')
       .lean(),
     BlogPost.find({ status: 'published', publishedAt: { $ne: null, $lte: now } }).select('slug updatedAt').lean(),
+    Product.distinct('category', { status: 'active' }),
   ]);
+  const withProducts = new Set(filledCats.map(String));
+  // A collection's product list can be automatic (best sellers…): count it the way its page does.
+  const liveCollections = (
+    await Promise.all(collections.map(async (c) => ((await svc.collectionWithProducts(c.slug).catch(() => null))?.products?.length ? c : null)))
+  ).filter((c): c is (typeof collections)[number] => Boolean(c));
   const base = env.PUBLIC_SITE_URL.replace(/\/$/, '');
   const abs = (u: string) => (/^https?:\/\//i.test(u) ? u : `${base}${u.startsWith('/') ? '' : '/'}${u}`);
-  type U = { path: string; lastmod?: Date; images?: { url: string; title: string }[] };
+  type U = { path: string; lastmod?: Date; images?: string[] };
   const urls: U[] = [
     { path: '' },
     { path: '/shop' },
@@ -316,7 +337,7 @@ export async function sitemap(_req: Request, res: Response) {
     { path: '/about' },
     { path: '/contact' },
     { path: '/support' },
-    ...cats.map((c) => ({ path: `/c/${c.slug}`, lastmod: c.updatedAt as Date })),
+    ...cats.filter((c) => withProducts.has(String(c._id))).map((c) => ({ path: `/c/${c.slug}`, lastmod: c.updatedAt as Date })),
     // Product photos are listed for image search (up to 10 per product).
     ...prods.map((p) => ({
       path: `/p/${p.slug}`,
@@ -324,9 +345,9 @@ export async function sitemap(_req: Request, res: Response) {
       images: ((p.images ?? []) as { url?: string }[])
         .filter((i) => i.url && !/\.svg($|\?)/i.test(i.url))
         .slice(0, 10)
-        .map((i) => ({ url: abs(i.url!), title: (p.name as { en?: string; ar?: string } | undefined)?.en || (p.name as { ar?: string } | undefined)?.ar || '' })),
+        .map((i) => abs(i.url!)),
     })),
-    ...collections.map((c) => ({ path: `/collection/${c.slug}`, lastmod: c.updatedAt as Date })),
+    ...liveCollections.map((c) => ({ path: `/collection/${c.slug}`, lastmod: c.updatedAt as Date })),
     ...campaigns.map((c) => ({ path: `/campaign/${c.slug}`, lastmod: c.updatedAt as Date })),
     ...pages.map((p) => ({ path: `/page/${p.slug}`, lastmod: p.updatedAt as Date })),
     ...(posts.length ? [{ path: '/blog', lastmod: posts.reduce((m, p) => (p.updatedAt && (p.updatedAt as Date) > m ? (p.updatedAt as Date) : m), new Date(0)) }] : []),
@@ -335,19 +356,40 @@ export async function sitemap(_req: Request, res: Response) {
   // The FAQ page is listed only once something is published on it.
   const faqChanged = await lastPublishedChange();
   if (faqChanged) urls.push({ path: '/faq', lastmod: faqChanged });
-  const xml =
-    '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n' +
-    urls
-      .map((u) => {
-        const ar = xmlEsc(`${base}/ar${u.path}`);
-        const en = xmlEsc(`${base}/en${u.path}`);
-        const alt = `<xhtml:link rel="alternate" hreflang="ar-SA" href="${ar}"/><xhtml:link rel="alternate" hreflang="en-SA" href="${en}"/><xhtml:link rel="alternate" hreflang="x-default" href="${ar}"/>`;
-        const lm = u.lastmod ? `<lastmod>${new Date(u.lastmod).toISOString()}</lastmod>` : '';
-        const img = (u.images ?? []).map((i) => `<image:image><image:loc>${xmlEsc(i.url)}</image:loc>${i.title ? `<image:title>${xmlEsc(i.title)}</image:title>` : ''}</image:image>`).join('');
-        return `<url><loc>${ar}</loc>${lm}${alt}${img}</url>\n<url><loc>${en}</loc>${lm}${alt}${img}</url>`;
-      })
-      .join('\n') +
-    '\n</urlset>';
+  const seen = new Set<string>();
+  return urls
+    .filter((u) => (seen.has(u.path) ? false : (seen.add(u.path), true)))
+    .map((u) => {
+      const ar = xmlEsc(`${base}/ar${u.path}`);
+      const en = xmlEsc(`${base}/en${u.path}`);
+      const alt = `<xhtml:link rel="alternate" hreflang="ar-SA" href="${ar}"/><xhtml:link rel="alternate" hreflang="en-SA" href="${en}"/><xhtml:link rel="alternate" hreflang="x-default" href="${ar}"/>`;
+      const valid = u.lastmod && !Number.isNaN(new Date(u.lastmod).getTime());
+      const lm = valid ? `<lastmod>${new Date(u.lastmod!).toISOString()}</lastmod>` : '';
+      const img = (u.images ?? []).map((i) => `<image:image><image:loc>${xmlEsc(i)}</image:loc></image:image>`).join('');
+      return `<url><loc>${ar}</loc>${lm}${alt}${img}</url>\n<url><loc>${en}</loc>${lm}${alt}${img}</url>`;
+    });
+}
+
+const URLSET_OPEN = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n';
+
+/** /sitemap.xml: the URL set, or a sitemap index once the catalogue outgrows one file. */
+export async function sitemap(_req: Request, res: Response) {
+  const entries = await sitemapEntries();
   res.type('application/xml').setHeader('Cache-Control', 'public, max-age=300');
-  res.send(xml);
+  if (entries.length <= SITEMAP_ENTRIES_PER_FILE) return res.send(`${URLSET_OPEN}${entries.join('\n')}\n</urlset>`);
+  const base = env.PUBLIC_SITE_URL.replace(/\/$/, '');
+  const files = Math.ceil(entries.length / SITEMAP_ENTRIES_PER_FILE);
+  const list = Array.from({ length: files }, (_, i) => `<sitemap><loc>${xmlEsc(`${base}/sitemap-${i + 1}.xml`)}</loc></sitemap>`).join('\n');
+  return res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${list}\n</sitemapindex>`);
+}
+
+/** /sitemap-N.xml: one part of a large sitemap (listed by the index above). */
+export async function sitemapPart(req: Request, res: Response) {
+  const n = Number(req.params.n);
+  const entries = await sitemapEntries();
+  const part = entries.slice((n - 1) * SITEMAP_ENTRIES_PER_FILE, n * SITEMAP_ENTRIES_PER_FILE);
+  // Parts exist only while /sitemap.xml is an index (a small catalogue is served whole there).
+  if (!Number.isInteger(n) || n < 1 || !part.length || entries.length <= SITEMAP_ENTRIES_PER_FILE) return res.status(404).type('text/plain').send('Not found');
+  res.type('application/xml').setHeader('Cache-Control', 'public, max-age=300');
+  return res.send(`${URLSET_OPEN}${part.join('\n')}\n</urlset>`);
 }

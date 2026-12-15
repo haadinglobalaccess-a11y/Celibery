@@ -7,6 +7,8 @@ import type { Category, Localized } from '../../lib/types';
 import { useToast } from '../../state/toast';
 import { AHead, Card, dt, en, ErrorBox, F, LocInput, Modal, Pager, ProductPicker, sar, Status, Tabs, toSarInput, usePerms } from '../kit';
 import { MediaField } from '../media';
+import { SeoFields } from '../SeoFields';
+import { seoCopy } from '../../lib/seoCopy';
 
 const FILTERS = ['price', 'capacityMah', 'powerW', 'connector', 'color', 'availability'];
 
@@ -22,7 +24,17 @@ export function Categories() {
     e.preventDefault();
     setErr(null);
     try {
-      const body = { slug: edit!.slug, name: edit!.name, description: edit!.description ?? { ar: '', en: '' }, image: edit!.image?.url ? edit!.image : null, sortOrder: Number(edit!.sortOrder ?? 0), active: edit!.active ?? true, filters: edit!.filters ?? [] };
+      const blank = { ar: '', en: '' };
+      const body = {
+        slug: edit!.slug,
+        name: edit!.name,
+        description: edit!.description ?? blank,
+        image: edit!.image?.url ? edit!.image : null,
+        sortOrder: Number(edit!.sortOrder ?? 0),
+        active: edit!.active ?? true,
+        filters: edit!.filters ?? [],
+        seo: { title: edit!.seo?.title ?? blank, description: edit!.seo?.description ?? blank },
+      };
       if (edit!._id) await put(`/api/admin/categories/${edit!._id}`, body);
       else await post('/api/admin/categories', body);
       toast('Category saved');
@@ -105,7 +117,21 @@ export function Categories() {
               value={edit.image?.url ?? ''}
               onChange={(url, a) => setEdit({ ...edit, image: url ? { url, alt: edit.name, ...(a ? { mediaId: a._id, variants: a.variants?.map((v) => ({ width: v.width, url: v.url })), width: a.width ?? null, height: a.height ?? null } : {}) } : undefined })}
             />
-            <LocInput label="Description" value={edit.description} onChange={(v) => setEdit({ ...edit, description: v })} />
+            <LocInput label="Description" textarea value={edit.description} onChange={(v) => setEdit({ ...edit, description: v })} hint="2–3 sentences about what this category really offers. Shown on the category page and used as its meta description." />
+            <SeoFields
+              title={edit.seo?.title}
+              description={edit.seo?.description}
+              onChange={(v) => setEdit({ ...edit, seo: v })}
+              auto={{
+                title: { ar: seoCopy.categoryTitle('ar', edit.name?.ar || edit.name?.en || '', edit.slug), en: seoCopy.categoryTitle('en', edit.name?.en || edit.name?.ar || '', edit.slug) },
+                // Without the live product facts (capacity, wattage, prices), which the storefront adds.
+                description: {
+                  ar: edit.description?.ar || seoCopy.categoryDescription('ar', edit.name?.ar || '', {}, edit.slug),
+                  en: edit.description?.en || seoCopy.categoryDescription('en', edit.name?.en || '', {}, edit.slug),
+                },
+              }}
+              path={(l) => `/${l}/c/${edit.slug || 'category'}`}
+            />
             <div className="field span-2">
               <span className="label">Storefront filters</span>
               <div className="chips">

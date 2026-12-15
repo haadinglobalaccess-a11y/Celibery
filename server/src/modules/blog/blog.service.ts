@@ -5,7 +5,7 @@ import { STARTER_POSTS } from './starter-posts';
 
 /** Published articles, newest first (public). */
 export async function listPublishedPosts(page = 1, limit = 12) {
-  const filter = { status: 'published', publishedAt: { $ne: null, $lte: new Date() } };
+  const filter = { status: 'published' as const, publishedAt: { $ne: null, $lte: new Date() } };
   const [items, total] = await Promise.all([
     BlogPost.find(filter).select('slug title excerpt coverImage tags author publishedAt updatedAt').sort({ publishedAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     BlogPost.countDocuments(filter),

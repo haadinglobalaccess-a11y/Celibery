@@ -1,3 +1,4 @@
+import type { Id } from '../../lib/id';
 import { Types } from 'mongoose';
 import { badRequest, conflict, forbidden, notFound, unprocessable } from '../../lib/errors';
 import { escapeRegex } from '../../lib/http';
@@ -38,7 +39,7 @@ export function shortName(name: string) {
   return parts.length === 1 ? parts[0].slice(0, 40) : `${parts[0].slice(0, 40)} ${parts[parts.length - 1][0]}.`;
 }
 
-const deliveredOrderWith = (customerId: string, productId: unknown) =>
+const deliveredOrderWith = (customerId: string, productId: Id) =>
   Order.findOne({ customer: customerId, status: 'delivered', 'items.product': productId }).select('_id').sort({ createdAt: 1 }).lean();
 
 /** Images the customer uploaded for reviews (owner-checked, finished, images only). */

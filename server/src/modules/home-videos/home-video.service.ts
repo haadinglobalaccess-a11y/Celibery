@@ -243,7 +243,7 @@ export async function setSlots(slots: (string | null)[]) {
   if (found.length !== ids.length) throw notFound('Video');
   if (found.some((v) => v.archived)) throw conflict('VIDEO_ARCHIVED', 'Archived videos cannot be placed on the homepage');
   await withTx(async (session) => {
-    await HomeVideo.updateMany({ position: { $type: 'number' } }, { $set: { position: null } }, { session });
+    await HomeVideo.updateMany({ position: { $ne: null } }, { $set: { position: null } }, { session });
     for (let i = 0; i < HOME_VIDEO_POSITIONS.length; i++) {
       const id = slots[i];
       if (id) await HomeVideo.updateOne({ _id: id }, { $set: { position: HOME_VIDEO_POSITIONS[i] } }, { session });
@@ -373,7 +373,7 @@ export async function publicHomeVideos() {
     const section = await sectionSettings();
     if (section.enabled === false) return { enabled: false, eyebrow: section.eyebrow, title: section.title, subtitle: section.subtitle, videos: [] as PublicHomeVideo[] };
     const docs = await HomeVideo.find({ active: true, archived: false, position: { $in: [...HOME_VIDEO_POSITIONS] } }).sort({ position: 1 }).lean();
-    const mediaIds = docs.filter((d) => d.sourceType === 'upload' && d.media).map((d) => d.media);
+    const mediaIds = docs.filter((d) => d.sourceType === 'upload' && d.media).map((d) => d.media!);
     const assets = mediaIds.length ? await MediaAsset.find({ _id: { $in: mediaIds }, status: 'ready', source: 'upload' }).select('url mime posterUrl durationSec createdAt').lean() : [];
     const byId = new Map(assets.map((a) => [String(a._id), a]));
     const videos = docs.map((d) => toPublic(d, d.media ? (byId.get(String(d.media)) ?? null) : null)).filter((v): v is PublicHomeVideo => Boolean(v));

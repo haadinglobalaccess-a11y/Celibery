@@ -1,8 +1,9 @@
-import type { FilterQuery, Types } from 'mongoose';
+import type { Id } from '../../lib/id';
+import type { QueryFilter, Types } from 'mongoose';
 import { escapeRegex } from '../../lib/http';
 import { notFound } from '../../lib/errors';
 import { cleanLocLine, cleanLocRich } from '../../lib/text';
-import { AiConfig, Banner, Campaign, Category, Discount, Order, Product, ProductCollection, Review, getSettings, type ProductDoc } from '../../models';
+import { AiConfig, Banner, Campaign, Category, Discount, Order, Product, ProductCollection, Review, getSettings, type CONNECTORS, type ProductDoc } from '../../models';
 import { DEFAULT_PRODUCT_TRUST } from '../../models/Settings';
 import type { ProductListQuery } from './catalog.schemas';
 import { availablePaymentMethods } from '../payments/payment.service';
@@ -133,7 +134,7 @@ export function listProducts(q: ProductListQuery) {
 
 async function loadProducts(q: ProductListQuery) {
   const settings = await cachedSettings();
-  const filter: FilterQuery<ProductDoc> = { status: 'active' };
+  const filter: QueryFilter<ProductDoc> = { status: 'active' };
   let category = null;
   if (q.category) {
     category = await Category.findOne({ slug: q.category, active: true }).lean();
@@ -160,7 +161,7 @@ async function loadProducts(q: ProductListQuery) {
   }
   if (q.capacity?.length) filter['attributes.capacityMah'] = { $in: q.capacity };
   if (q.power?.length) filter['attributes.powerW'] = { $in: q.power };
-  if (q.connector?.length) filter['attributes.connectors'] = { $in: q.connector };
+  if (q.connector?.length) filter['attributes.connectors'] = { $in: q.connector as (typeof CONNECTORS)[number][] };
   if (q.color?.length) filter['attributes.color.key'] = { $in: q.color };
   if (q.inStock) filter.stock = { $gt: 0 };
 
@@ -247,7 +248,7 @@ async function loadProduct(slug: string) {
 }
 
 /** Approved reviews only: average, count and the 5→1 star distribution (always computed, never stored). */
-export async function reviewSummary(productId: unknown) {
+export async function reviewSummary(productId: Id) {
   const rows = await Review.aggregate<{ _id: number; n: number }>([{ $match: { product: productId, status: 'approved' } }, { $group: { _id: '$rating', n: { $sum: 1 } } }]);
   const distribution: Record<'1' | '2' | '3' | '4' | '5', number> = { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 };
   let count = 0;
@@ -282,7 +283,7 @@ function bundleValue(p: { price: number; isBundle?: boolean; availableFrom?: Dat
 /** The best automatic offer that can apply to this product (by product, category or store-wide). */
 async function productOffer(p: { _id: Types.ObjectId; category: unknown }) {
   const now = new Date();
-  const categoryId = (p.category as { _id?: unknown } | null)?._id ?? p.category;
+  const categoryId = ((p.category as { _id?: Id } | null)?._id ?? p.category) as Id;
   const offers = await Discount.find({
     active: true,
     automatic: true,

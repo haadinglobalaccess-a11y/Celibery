@@ -26,6 +26,7 @@ import './styles/structure.css';
 import './styles/ugreen.css';
 import './styles/mobile.css';
 import './styles/perf.css';
+import './styles/theme.css';
 
 // Start the first page's data requests now, in parallel with React's first render, instead of from
 // the components' effects after it (the requests are shared through cachedGet, never sent twice).

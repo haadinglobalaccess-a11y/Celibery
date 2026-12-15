@@ -16,7 +16,13 @@ const bool = (def: boolean) =>
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().default(4000),
+  /** The one public address of the storefront: canonical URLs, sitemap, structured data and e-mail links. */
   PUBLIC_SITE_URL: z.string().url().default('http://localhost:5173'),
+  /**
+   * Opt-in: answer page requests on any other host name (www/non-www twin, the hosting provider's
+   * temporary domain) with a 301 to the same path on PUBLIC_SITE_URL. Turn on once the domain is live.
+   */
+  CANONICAL_HOST_REDIRECT: bool(false),
   /**
    * Public HTTPS origin of the API when it is NOT served from PUBLIC_SITE_URL (storefront and API as
    * two services). Payment gateways deliver webhooks here. Empty = same origin as PUBLIC_SITE_URL.
@@ -238,6 +244,12 @@ export function assertProductionConfig() {
   if (/replace-with|dev-only-insecure|change-me/i.test(env.JWT_SECRET)) problems.push('JWT_SECRET must be a unique production secret');
   const site = new URL(env.PUBLIC_SITE_URL);
   if (site.protocol !== 'https:' || /^(localhost|127\.|\[::1\])/.test(site.hostname)) problems.push('PUBLIC_SITE_URL must use the production HTTPS domain');
+  if (site.pathname !== '/' || site.search)
+    // eslint-disable-next-line no-console
+    console.warn('SEO WARNING: PUBLIC_SITE_URL should be an origin only (https://example.com), without a path or query.');
+  if (isTemporaryHost(site.hostname))
+    // eslint-disable-next-line no-console
+    console.warn(`SEO WARNING: PUBLIC_SITE_URL (${site.hostname}) looks like a temporary hosting domain. Canonical URLs, the sitemap and structured data will point there; set the permanent domain before asking Google to index the site.`);
   if (env.PUBLIC_API_URL) {
     const api = new URL(env.PUBLIC_API_URL);
     if (api.protocol !== 'https:' || /^(localhost|127\.|\[::1\])/.test(api.hostname)) problems.push('PUBLIC_API_URL must use the production HTTPS domain');
@@ -291,6 +303,10 @@ export function cookieSameSite(): 'lax' | 'strict' | 'none' {
   if (env.COOKIE_SAMESITE) return env.COOKIE_SAMESITE;
   return isProd ? 'none' : 'lax';
 }
+
+/** Hosting providers' preview/temporary domains, which must never become the canonical address. */
+export const isTemporaryHost = (host: string) =>
+  /(\.vercel\.app|\.hostingersite\.com|\.onrender\.com|\.up\.railway\.app|\.netlify\.app|\.herokuapp\.com|\.pages\.dev|\.ngrok(-free)?\.(app|io))$/i.test(host);
 
 /** Public origin of the API (no trailing slash): PUBLIC_API_URL, or the site itself when the API shares its origin. */
 export const publicApiOrigin = () => (env.PUBLIC_API_URL || env.PUBLIC_SITE_URL).replace(/\/+$/, '');

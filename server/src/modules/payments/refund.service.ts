@@ -1,3 +1,4 @@
+import type { Id } from '../../lib/id';
 import type { ClientSession } from 'mongoose';
 import { withTx } from '../../db/tx';
 import { badRequest, conflict, notFound, serviceUnavailable, unprocessable } from '../../lib/errors';
@@ -39,7 +40,7 @@ const OPEN_FOR_RECONCILE: RefundStatus[] = ['processing', 'reconciliation_requir
 /** A refund still "processing" after this long is assumed interrupted and gets reconciled. */
 export const STALE_PROCESSING_MS = 5 * 60_000;
 
-async function snapshotResult(refundId: unknown, replayed = false): Promise<RefundResult> {
+async function snapshotResult(refundId: Id, replayed = false): Promise<RefundResult> {
   const r = await Refund.findById(refundId).lean();
   if (!r) throw notFound('Refund');
   const o = await Order.findById(r.order).select('refundedAmount total').lean();
@@ -60,7 +61,7 @@ async function snapshotResult(refundId: unknown, replayed = false): Promise<Refu
   };
 }
 
-async function transition(refundId: unknown, from: RefundStatus[], to: RefundStatus, set: Record<string, unknown> = {}, note = '', by?: string, session?: ClientSession) {
+async function transition(refundId: Id, from: RefundStatus[], to: RefundStatus, set: Record<string, unknown> = {}, note = '', by?: string, session?: ClientSession) {
   const r = await Refund.updateOne(
     { _id: refundId, status: { $in: from } },
     { $set: { status: to, ...set }, $push: { history: { status: to, note: note.slice(0, 300), by } } },
@@ -103,14 +104,14 @@ export async function commitRefundSuccess(refundId: string, providerRefundId: st
       },
       { session },
     );
-    await Order.updateOne({ _id: refund.order }, orderStatusPipeline, { session });
+    await Order.updateOne({ _id: refund.order }, orderStatusPipeline, { session, updatePipeline: true });
     if (refund.payment) {
       await Payment.updateOne(
         { _id: refund.payment, 'refunds.refund': { $ne: refund._id } },
         { $inc: { refundedAmount: amount }, $push: { refunds: { amount, providerRefundId, reason: refund.reason, by: refund.requestedBy, refund: refund._id } } },
         { session },
       );
-      await Payment.updateOne({ _id: refund.payment }, paymentStatusPipeline, { session });
+      await Payment.updateOne({ _id: refund.payment }, paymentStatusPipeline, { session, updatePipeline: true });
     }
     await transition(refund._id, ['requested', 'reserved', 'processing', 'reconciliation_required'], 'succeeded', { providerRefundId, completedAt: new Date(), lastError: '' }, note, by, session);
   });
@@ -158,7 +159,7 @@ export async function refundOrder(orderId: string, amount: number, reason: strin
   if (amount > balance) throw unprocessable('REFUND_TOO_LARGE', `Maximum refundable amount is ${(balance / 100).toFixed(2)} SAR`);
 
   const isCod = order.paymentMethod === 'cod';
-  let payment: { _id: unknown; providerRef?: string | null; provider: string } | null = null;
+  let payment: { _id: Id; providerRef?: string | null; provider: string } | null = null;
   if (isCod) {
     if (!['cod_collected', 'partially_refunded'].includes(order.paymentStatus)) throw unprocessable('NOT_COLLECTED', 'Cash has not been collected for this order');
   } else {

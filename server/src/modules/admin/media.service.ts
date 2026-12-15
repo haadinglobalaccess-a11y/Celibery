@@ -1,3 +1,4 @@
+import type { Id } from '../../lib/id';
 import { env } from '../../config/env';
 import { badRequest, conflict, notFound, serviceUnavailable, unprocessable } from '../../lib/errors';
 import { logger } from '../../lib/logger';
@@ -172,7 +173,7 @@ export async function addExternal(input: { kind: 'image' | 'video'; url: string;
 export type MediaUsage = { type: string; id: string; label: string; field: string; live: boolean }[];
 
 /** Everywhere the asset's URLs are referenced (products, banners, settings, orders…). */
-export async function findMediaUsage(asset: { _id: unknown; url: string; posterUrl?: string | null; variants?: { url: string }[] | null }): Promise<MediaUsage> {
+export async function findMediaUsage(asset: { _id: Id; url: string; posterUrl?: string | null; variants?: { url: string }[] | null }): Promise<MediaUsage> {
   const urls = [asset.url, asset.posterUrl ?? '', ...(asset.variants ?? []).map((v) => v.url)].filter(Boolean);
   const inUrls = { $in: urls };
   const out: MediaUsage = [];

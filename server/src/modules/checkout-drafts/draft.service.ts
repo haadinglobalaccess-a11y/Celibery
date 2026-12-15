@@ -1,4 +1,4 @@
-import type { FilterQuery, Types } from 'mongoose';
+import type { QueryFilter, Types } from 'mongoose';
 import { z } from 'zod';
 import { escapeRegex } from '../../lib/http';
 import { logger } from '../../lib/logger';
@@ -267,7 +267,7 @@ export async function markAbandonedDrafts() {
   const ms = minutes(cfg.abandonAfterMinutes);
   const r = await CheckoutDraft.updateMany({ status: { $in: ['in_progress', 'recovered'] }, lastActivityAt: { $lt: new Date(Date.now() - ms) } }, [
     { $set: { status: 'abandoned', abandonedAt: { $add: ['$lastActivityAt', ms] } } },
-  ]);
+  ], { updatePipeline: true });
   return { abandoned: r.modifiedCount };
 }
 
@@ -278,8 +278,8 @@ export type AdminFilter = (typeof ADMIN_FILTERS)[number];
 const RECENT_DAYS = 7;
 
 /** Status filters evaluated from last activity, so they are correct even before the job has run. */
-function filterFor(f: AdminFilter, cutoff: Date): FilterQuery<CheckoutDraftDoc> {
-  const abandoned = { status: { $ne: 'converted' }, $or: [{ status: 'abandoned' }, { lastActivityAt: { $lt: cutoff } }] };
+function filterFor(f: AdminFilter, cutoff: Date): QueryFilter<CheckoutDraftDoc> {
+  const abandoned: QueryFilter<CheckoutDraftDoc> = { status: { $ne: 'converted' }, $or: [{ status: 'abandoned' }, { lastActivityAt: { $lt: cutoff } }] };
   switch (f) {
     case 'incomplete':
       return { status: { $ne: 'converted' } };
@@ -339,7 +339,7 @@ export async function adminListDrafts(q: { filter: AdminFilter; q?: string; page
   const cfg = await recoverySettings();
   const cutoff = new Date(Date.now() - minutes(cfg.abandonAfterMinutes));
   const status = filterFor(q.filter, cutoff);
-  let where: FilterQuery<CheckoutDraftDoc> = status;
+  let where: QueryFilter<CheckoutDraftDoc> = status;
   if (q.q) {
     const rx = new RegExp(escapeRegex(q.q), 'i');
     const search = { $or: [{ 'contact.name': rx }, { 'contact.email': rx }, { 'contact.phone': rx }, { 'shippingAddress.fullName': rx }, { 'shippingAddress.phone': rx }, { orderNumber: rx }] };

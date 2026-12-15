@@ -27,6 +27,7 @@ import type { IntegrationKey, Mode } from '../integrations/credentials/definitio
 import { IntegrationCredential, Order, Payment, ProcessedEvent, Refund, Role, WITH_SECRETS } from '../models';
 import { upgradePolicyPages } from '../seed/policy-upgrade';
 import { run } from './_run';
+import type { Types } from 'mongoose';
 
 const dry = process.argv.includes('--dry-run');
 const reencrypt = process.argv.includes('--reencrypt');
@@ -83,7 +84,7 @@ run(async () => {
   let legacy = 0;
   for (const p of payments) {
     for (let i = 0; i < (p.refunds ?? []).length; i++) {
-      const r = p.refunds[i] as { amount?: number; providerRefundId?: string; reason?: string; by?: unknown; at?: Date; refund?: unknown };
+      const r = p.refunds[i] as { amount?: number; providerRefundId?: string; reason?: string; by?: Types.ObjectId; at?: Date; refund?: unknown };
       if (r.refund) continue;
       const key = `legacy_${p._id}_${i}`;
       if (await Refund.exists({ idempotencyKey: key })) continue;

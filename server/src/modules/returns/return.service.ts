@@ -1,3 +1,4 @@
+import type { Id } from '../../lib/id';
 import { aggregateTargets, syncBundleStock } from '../catalog/bundles';
 import { Types } from 'mongoose';
 import { badRequest, conflict, notFound, unprocessable } from '../../lib/errors';
@@ -33,7 +34,7 @@ function notify(order: OrderDoc | Record<string, unknown>, ret: { returnNumber: 
 
 /** What the customer can return from this order right now. */
 export async function returnOptions(order: OrderDoc | Record<string, unknown>) {
-  const o = order as unknown as { _id: unknown; status: string; delivery?: { deliveredAt?: Date | null } | null; items: OrderLine[] };
+  const o = order as unknown as { _id: Id; status: string; delivery?: { deliveredAt?: Date | null } | null; items: OrderLine[] };
   const [settings, existing] = await Promise.all([getSettings(), ReturnRequest.find({ order: o._id }).sort({ createdAt: -1 }).lean()]);
   const e = eligibility(o, settings?.commerce ?? {}, existing);
   return { ...e, windowDays: settings?.commerce?.returnWindowDays ?? 7, returns: existing.map(toCustomerReturn) };
@@ -121,7 +122,7 @@ async function move(id: string, to: ReturnStatus, patch: Record<string, unknown>
   return saved;
 }
 
-async function orderOf(r: { order: unknown }) {
+async function orderOf(r: { order: Id }) {
   const order = await Order.findById(r.order).lean();
   if (!order) throw notFound('Order');
   return order;
@@ -141,7 +142,7 @@ export async function rejectReturn(id: string, note: string, by: string) {
 }
 
 /** Customer withdraws a request that has not been received yet. */
-export async function cancelReturnByCustomer(returnNumber: string, orderId: unknown) {
+export async function cancelReturnByCustomer(returnNumber: string, orderId: Id) {
   const r = await ReturnRequest.findOne({ returnNumber, order: orderId }).lean();
   if (!r) throw notFound('Return request');
   if (!['requested', 'approved'].includes(r.status)) throw unprocessable('INVALID_TRANSITION', 'This return can no longer be cancelled');

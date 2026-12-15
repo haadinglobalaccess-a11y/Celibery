@@ -1,3 +1,4 @@
+import type { Id } from '../../lib/id';
 import { bcryptCompare, bcryptHash } from '../../lib/password-hash';
 import jwt from 'jsonwebtoken';
 import { env, isTest, jwtSecret } from '../../config/env';
@@ -47,7 +48,7 @@ export class LoginError extends AppError {
 }
 
 /** Records one failed password/2FA attempt: 5 failures lock the account for 15 minutes. */
-async function recordFailure(user: { _id: unknown }) {
+async function recordFailure(user: { _id: Id }) {
   // Atomic increment: parallel wrong guesses cannot each read the same count and slip past the limit.
   const after = await User.findOneAndUpdate({ _id: user._id }, { $inc: { failedLogins: 1 } }, { new: true }).select('+failedLogins').lean();
   if ((after?.failedLogins ?? 0) < MAX_FAILED) return false;
@@ -88,12 +89,12 @@ export async function authenticate(emailAddr: string, pw: string, deviceId?: str
 }
 
 /** Marks a completed sign-in (after the password and, for MFA accounts, the second factor). */
-export async function recordLoginSuccess(userId: unknown, ip: string) {
+export async function recordLoginSuccess(userId: Id, ip: string) {
   await User.updateOne({ _id: userId }, { $set: { failedLogins: 0, lastLoginAt: new Date(), lastLoginIp: ip.slice(0, 64) }, $unset: { lockUntil: 1 } });
 }
 
 /** Creates a single-use reset token (stored hashed) and returns the raw token. */
-export async function createResetToken(userId: unknown, ttlMinutes: number) {
+export async function createResetToken(userId: Id, ttlMinutes: number) {
   const token = randomToken(32);
   await User.updateOne({ _id: userId }, { $set: { resetTokenHash: sha256(token), resetTokenExpires: new Date(Date.now() + ttlMinutes * 60_000) } });
   return token;
@@ -188,7 +189,7 @@ export async function verifyMfaChallenge(token: string, code: string) {
  * (consumed atomically). Returns which factor matched, or null. Never records failures itself.
  */
 async function consumeSecondFactor(
-  user: { _id: unknown; mfaSecret?: string | null; mfaLastStep?: number | null; mfaRecoveryHashes?: string[] | null },
+  user: { _id: Id; mfaSecret?: string | null; mfaLastStep?: number | null; mfaRecoveryHashes?: string[] | null },
   code: string,
 ): Promise<'totp' | 'recovery' | null> {
   if (!user.mfaSecret) return null;
@@ -306,7 +307,7 @@ export async function disableMfa(userId: string, password: string, code: string,
 }
 
 /** Administrator recovery for a staff member who lost their phone: MFA off, every session ends. */
-export async function resetMfaForUser(userId: unknown) {
+export async function resetMfaForUser(userId: Id) {
   await User.updateOne(
     { _id: userId, type: 'staff' },
     { $set: { mfaEnabled: false }, $unset: { mfaSecret: 1, mfaPendingSecret: 1, mfaRecoveryHashes: 1, mfaLastStep: 1 }, $inc: { tokenVersion: 1 } },

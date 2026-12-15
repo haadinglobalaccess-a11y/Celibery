@@ -57,7 +57,11 @@ export default function FaqPage() {
           .map((f) => ({ '@type': 'Question', name: f.question, acceptedAnswer: { '@type': 'Answer', text: markdownToText(f.answer) } })),
       }
     : undefined;
-  useSeo(title, L(data?.settings.subtitle, lang) || t.faq.metaDescription, { jsonLd: jsonLd && jsonLd.mainEntity.length ? jsonLd : undefined });
+  useSeo(title, L(data?.settings.subtitle, lang) || t.faq.metaDescription, {
+    jsonLd: jsonLd && jsonLd.mainEntity.length ? jsonLd : undefined,
+    // Nothing published yet: a placeholder page, not a search result (same as the crawler page).
+    noindex: Boolean(data) && all.length === 0,
+  });
 
   const wa = settings?.business?.whatsappNumber?.replace(/\D/g, '');
   const email = settings?.business?.email;

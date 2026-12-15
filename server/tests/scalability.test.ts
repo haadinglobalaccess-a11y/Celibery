@@ -207,7 +207,7 @@ describe('single-server storefront static files (SERVE_CLIENT)', () => {
     const site = createApp({ serveClient: dir });
     expect((await request(site).get('/assets/index-abc123.js')).headers['cache-control']).toBe('public, max-age=31536000, immutable');
     expect((await request(site).get('/favicon.svg')).headers['cache-control']).toBe('no-cache');
-    const page = await request(site).get('/en/products');
+    const page = await request(site).get('/en/shop');
     expect(page.status).toBe(200);
     expect(page.headers['cache-control'] ?? 'no-cache').not.toMatch(/max-age=[1-9]/);
   });

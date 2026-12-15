@@ -3,6 +3,7 @@
   "installCommand": "npm install",
   "buildCommand": "npm run build:vercel",
   "outputDirectory": "client/dist",
+  "trailingSlash": false,
   "functions": {
     "api/index.ts": {
       "maxDuration": 30,
@@ -16,6 +17,10 @@
     },
     {
       "source": "/sitemap.xml",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/sitemap-:n.xml",
       "destination": "/api/index"
     },
     {

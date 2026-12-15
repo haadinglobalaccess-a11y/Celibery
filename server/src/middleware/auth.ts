@@ -1,3 +1,4 @@
+import type { Id } from '../lib/id';
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { cookieSameSite, env, isProd, jwtSecret } from '../config/env';
@@ -45,7 +46,7 @@ const ttlHoursFor = (type: string) => (type === 'staff' ? Math.min(env.SESSION_T
  */
 export async function issueSession(
   res: Response,
-  user: { _id: unknown; tokenVersion?: number | null; type: string },
+  user: { _id: Id; tokenVersion?: number | null; type: string },
   meta: { req?: Request; mfa?: boolean } = {},
 ) {
   const ttlHours = ttlHoursFor(user.type);
@@ -53,7 +54,7 @@ export async function issueSession(
   await Session.create({
     _id: sid,
     user: user._id,
-    type: user.type,
+    type: user.type as 'customer' | 'staff',
     mfa: Boolean(meta.mfa),
     ip: String(meta.req?.ip ?? '').slice(0, 64),
     userAgent: String(meta.req?.get('user-agent') ?? '').slice(0, 300),
@@ -81,7 +82,7 @@ export async function revokeSession(sid: string | undefined) {
 }
 
 /** Ends every session of a user (password change/reset, suspension, MFA change). */
-export async function revokeAllSessions(userId: unknown, exceptSid?: string) {
+export async function revokeAllSessions(userId: Id, exceptSid?: string) {
   await Session.updateMany({ user: userId, revokedAt: { $exists: false }, ...(exceptSid ? { _id: { $ne: exceptSid } } : {}) }, { $set: { revokedAt: new Date() } });
 }
 

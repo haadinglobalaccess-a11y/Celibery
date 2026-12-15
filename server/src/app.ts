@@ -21,9 +21,10 @@ import { securityEvent } from './lib/security-log';
 import { accountRoutes } from './modules/account/account.routes';
 import { adminRoutes } from './modules/admin';
 import { authRoutes } from './modules/auth/auth.routes';
-import { llms, llmsFull, robots, sitemap } from './modules/catalog/catalog.controller';
+import { llms, llmsFull, robots, sitemap, sitemapPart } from './modules/catalog/catalog.controller';
 import { legacyRedirects } from './modules/seo/legacy-redirects';
 import { prerender } from './modules/seo/prerender';
+import { PRIVATE_PATH, normalizePath, spaStatus } from './modules/seo/route-status';
 import { catalogRoutes } from './modules/catalog/catalog.routes';
 import { blogRoutes } from './modules/blog/blog.routes';
 import { currencyRoutes } from './modules/currency/currency.routes';
@@ -151,7 +152,31 @@ export function createApp(opts: { serveClient?: string } = {}): Express {
     }
     return ok(res, metricsSnapshot());
   });
+  // API responses and the admin app are never search results (robots.txt lets crawlers fetch the
+  // public API, which Google needs to render the storefront).
+  app.use((req, res, next) => {
+    if (/^\/(api|admin)(\/|$)/.test(req.path)) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    next();
+  });
+  // Once the domain is live (CANONICAL_HOST_REDIRECT=true): pages asked for on any other host name
+  // (www twin, the hosting provider's temporary domain) move permanently to PUBLIC_SITE_URL.
+  // The API is left alone (payment webhooks and health checks may use another host).
+  if (env.CANONICAL_HOST_REDIRECT) {
+    const site = new URL(env.PUBLIC_SITE_URL);
+    app.use((req, res, next) => {
+      if ((req.method !== 'GET' && req.method !== 'HEAD') || req.path.startsWith('/api/') || req.hostname === site.hostname) return next();
+      return res.redirect(301, `${site.origin}${req.originalUrl}`);
+    });
+  }
+  // One address per page, in a single redirect: no trailing slash, public paths in lower case
+  // (/EN/Shop/ → /en/shop; query string kept). See modules/seo/route-status.ts.
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    const to = normalizePath(req.path);
+    return to ? res.redirect(301, to + req.originalUrl.slice(req.path.length)) : next();
+  });
   app.get('/sitemap.xml', databaseGate, ah(sitemap));
+  app.get('/sitemap-:n(\\d+).xml', databaseGate, ah(sitemapPart));
   app.get('/robots.txt', databaseGate, ah(robots));
   app.get('/llms.txt', databaseGate, ah(llms));
   app.get('/llms-full.txt', databaseGate, ah(llmsFull));
@@ -226,7 +251,19 @@ export function createApp(opts: { serveClient?: string } = {}): Express {
         },
       }),
     );
-    app.get('*', (_req, res) => res.sendFile(path.join(dir, 'index.html')));
+    // The app page for every other address, with an honest status line: 404 when the address or the
+    // product/category/article behind it does not exist (the app then shows its not-found page), so
+    // removed and mistyped URLs are never "soft 404s". Customer pages are served but never indexed.
+    app.get(
+      '*',
+      ah(async (req, res) => {
+        const m = /^\/(ar|en)(\/.*)?$/.exec(req.path);
+        const rest = m?.[2] ?? '';
+        const status = m ? await spaStatus(rest) : /^\/(faq|admin(\/.*)?)?$/.test(req.path) ? 200 : 404;
+        if (status !== 200 || (m && PRIVATE_PATH.test(rest))) res.setHeader('X-Robots-Tag', 'noindex, follow');
+        res.status(status).sendFile(path.join(dir, 'index.html'));
+      }),
+    );
   }
 
   app.use(errorHandler);
