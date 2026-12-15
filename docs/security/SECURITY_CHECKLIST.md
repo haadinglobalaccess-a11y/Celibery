@@ -1,6 +1,6 @@
 # CELIBERY — 20-Control Security Checklist (verified 13 November 2026)
 
-**Status key:** ✅ verified (code + automated test or probe) · ⚠️ verified in code, depends on production configuration · ⛔ open (owner action). Probe IDs refer to `SECURITY_TEST_REPORT.md`; test files are under `server/tests` and `e2e`.
+**Status key:** ✅ verified (code + automated test or probe) · ⚠️ verified in code, depends on production configuration · ⛔ open (owner action). Probe IDs refer to `scripts/security-probes/probe.mjs`; test files are under `server/tests` and `e2e`.
 
 | # | Control | Status | How it is implemented | Evidence |
 |---|---|---|---|---|
@@ -13,7 +13,7 @@
 | 7 | Locked-down CORS | ✅ | Explicit `CORS_ORIGINS` allow-list (HTTPS enforced at start-up in production), credentials only for listed origins, never `*` | CORS-01/02 |
 | 8 | HTTPS everywhere | ⚠️ | HSTS and `Secure` cookies in production; start-up requires `https://` site URL and origins. HTTP→HTTPS redirect is a hosting setting | SESS-01; configuration guide §2 |
 | 9 | Verified webhook signatures | ✅ | Constant-time secret check before any write; event claimed with a lease (replays answered as duplicates); outcome fetched from the provider API, never taken from the body | HOOK-01…03; `payments.test.ts` |
-| 10 | No commands from chat text | ✅ | No AI or chat feature; no `child_process`, `eval` or dynamic `require` reachable from requests | Code review (`SECURITY_AUDIT_REPORT.md §1`) |
+| 10 | No commands from chat text | ✅ | No AI or chat feature; no `child_process`, `eval` or dynamic `require` reachable from requests | Code review |
 | 11 | Debug mode off in production | ✅ | Central error handler returns generic messages; no stack traces; development fallbacks disabled on hosted platforms; sandbox gateway blocked unless explicitly allowed. Client errors no longer reported as 500 | ERR-01…03; CEL-SEC-03 tests |
 | 12 | Independent security review | ✅ | 11 Nov audit + this audit (route inventory, black-box probes, code review, mutation-checked regression tests). Not a guarantee; repeat before major releases | This folder |
 | 13 | Private storage | ⚠️ | Product media is public by design. Uploads use server-generated random keys; local files served with `nosniff` and a sandboxed CSP. No private customer files are stored. Bucket policy is a provider setting | UPLOAD-04/05 |

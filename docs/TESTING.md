@@ -42,7 +42,7 @@ npm run build       # server (tsc) + client (tsc + vite)
 
 ## Verification log — 2 November 2026 (premium upgrade pass)
 
-Dependencies could not be installed in that environment (npm registry blocked), so the suites above were **not run**. See `docs/COMPLETION-REPORT.md` §1 for exactly what was executed (esbuild bundles of client and server, Chromium rendering of the storefront against a mock of the public API, overflow and reduced-motion checks).
+Dependencies could not be installed in that environment (npm registry blocked), so the suites above were **not run**.
 
 New test added: `server/tests/admin.test.ts` → *concurrent refunds can never exceed the order total*.
 

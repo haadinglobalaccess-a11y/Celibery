@@ -56,6 +56,6 @@
 | Developer | | Technical readiness confirmed | | |
 | Counsel (legal pages) | | Approved | | |
 
-Risks accepted by the owner (list with IDs from the [readiness report](PRODUCTION_READINESS_REPORT.md)):
+Risks accepted by the owner (list with IDs):
 
 ______________________________________________

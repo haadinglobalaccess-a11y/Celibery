@@ -34,7 +34,7 @@ Railway keeps logs for a limited time. Forward them to a log service with alerti
 Set `METRICS_TOKEN` to enable `GET /api/health/metrics` (memory, DB pool, latency) for a monitor that sends `Authorization: Bearer <token>`.
 
 ## 4. Incident response
-Use [docs/security/SECURITY_INCIDENT_RESPONSE.md](../security/SECURITY_INCIDENT_RESPONSE.md) for security incidents and the [Disaster Recovery Plan](../disaster-recovery/DISASTER_RECOVERY_PLAN.md) for outages. Severity:
+Use [docs/security/INCIDENT_RESPONSE_PLAN.md](../security/INCIDENT_RESPONSE_PLAN.md) for security incidents and the [Disaster Recovery Plan](../disaster-recovery/DISASTER_RECOVERY_PLAN.md) for outages. Severity:
 
 | Level | Example | Response |
 |---|---|---|
