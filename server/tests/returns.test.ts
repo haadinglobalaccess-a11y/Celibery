@@ -184,6 +184,8 @@ describe('return requests', () => {
     // The window and the switch are Admin settings.
     const admin = await createStaff('administrator');
     expect((await admin.put('/api/admin/settings').send({ commerce: { returnWindowDays: 14 } })).status).toBe(200);
+    // Never below the 7-day statutory withdrawal period.
+    expect((await admin.put('/api/admin/settings').send({ commerce: { returnWindowDays: 5 } })).status).toBe(400);
     expect((await shop.get(`/api/orders/${o.orderNumber}/returns?token=${o.token}`)).body.data.eligible).toBe(true);
     await admin.put('/api/admin/settings').send({ commerce: { returnsEnabled: false } });
     expect((await shop.get(`/api/orders/${o.orderNumber}/returns?token=${o.token}`)).body.data.reason).toBe('disabled');

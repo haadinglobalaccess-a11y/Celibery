@@ -3,6 +3,14 @@
 **Deliverable 6** · 30 November 2026
 **This is not legal advice.** It lists what the store currently shows, what Saudi rules generally require according to the sources below, and what the client's counsel must confirm. Nothing here invents company details, addresses or certifications. Every bracketed `[ … ]` value must come from the client.
 
+## Update, 15 December 2026: policy texts v3
+
+- **Privacy:** payment providers are named from the active gateways (`{{paymentProviders}}`: MyFatoorah / Moyasar / Tabby), no longer hard-coded.
+- **Returns:** states that the window is never shorter than the 7-day statutory withdrawal period (E-Commerce Law) and does not limit statutory rights. The admin can no longer set a window below 7 days, and `npm run migrate` raises any shorter stored value to 7.
+- **Terms:** new "Complaints" section: contact the store first, then the Ministry of Commerce (1900, "Balagh Tijari" app, mc.gov.sa).
+- **Badge mismatch resolved:** the default product badges now state the enforced return window and warranty ("7-Day Return/Refund" while the window is 7). Set the window to 30 in Settings if the store really offers 30 days. Admin-written badge titles are shown as written.
+- `npm run migrate` applies these exact lines to draft pages only, with the old text kept in page history. Approved pages are never changed; the migration lists them so staff can update them.
+
 ## Update, 1 December 2026: policy texts v2
 
 - All six policies are rewritten as complete, customer-facing texts in Arabic and English (`server/src/seed/policies.ts`). The draft banners and `[brackets]` are gone. A new **Payment & Security** page is linked from the footer.

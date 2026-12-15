@@ -103,7 +103,8 @@ const settingsUpdate = z
         shippingZones: z.array(shippingZoneInput).max(50).superRefine(zonesConsistent),
         deliverToUnlistedCities: z.boolean(),
         returnsEnabled: z.boolean(),
-        returnWindowDays: z.number().int().min(0).max(365),
+        // Never below the 7-day statutory withdrawal period (Saudi E-Commerce Law).
+        returnWindowDays: z.number().int().min(7, 'The return window cannot be shorter than 7 days (Saudi E-Commerce Law)').max(365),
       })
       .partial(),
     payments: z.object({ card: z.boolean(), applepay: z.boolean(), stcpay: z.boolean(), tabby: z.boolean() }).partial(),

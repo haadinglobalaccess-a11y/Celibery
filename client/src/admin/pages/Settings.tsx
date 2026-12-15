@@ -340,8 +340,8 @@ export function SettingsPage() {
             <label className="check">
               <input type="checkbox" checked={c.returnsEnabled !== false} onChange={(e) => set('commerce', 'returnsEnabled', e.target.checked)} /> Customers can request returns from their order page
             </label>
-            <F label="Return window (days after delivery)" hint="7 days is the consumer withdrawal period in the Saudi E-Commerce Law regulations. Make sure it matches the approved returns policy.">
-              <input className="input" type="number" min={0} max={365} value={c.returnWindowDays ?? 7} onChange={(e) => set('commerce', 'returnWindowDays', e.target.value)} />
+            <F label="Return window (days after delivery)" hint="Minimum 7 days: the consumer withdrawal period of the Saudi E-Commerce Law. The returns policy shows this number automatically.">
+              <input className="input" type="number" min={7} max={365} value={c.returnWindowDays ?? 7} onChange={(e) => set('commerce', 'returnWindowDays', e.target.value)} />
             </F>
             <F label="VAT rate (%) — prices are VAT inclusive">
               <input className="input" type="number" value={c.vatRatePercent} onChange={(e) => set('commerce', 'vatRatePercent', e.target.value)} />

@@ -171,8 +171,10 @@ describe('packaging images', () => {
 describe('product page trust benefits', () => {
   it('default to the four approved benefits; admin can edit, reorder, hide and translate them', async () => {
     let pub = (await shop.get('/api/settings/public')).body.data;
-    expect(pub.productTrust.map((x: { title: { en: string } }) => x.title.en)).toEqual(['2-Year Warranty', '30-Day Return/Refund', '2–3 Days Fast Delivery', 'Customer Support']);
-    expect(pub.productTrust[1].title.ar).toBe('إرجاع واسترداد خلال 30 يوماً');
+    // The default return/warranty badges state what the system enforces (return window, warranty).
+    const window = (await Settings.findOne({ key: 'store' }).lean())?.commerce?.returnWindowDays ?? 7;
+    expect(pub.productTrust.map((x: { title: { en: string } }) => x.title.en)).toEqual(['2-Year Warranty', `${window}-Day Return/Refund`, '2–3 Days Fast Delivery', 'Customer Support']);
+    expect(pub.productTrust[1].title.ar).toContain('إرجاع واسترداد خلال');
     const items = [
       { icon: 'support', title: { en: 'Customer Support', ar: 'دعم العملاء' }, description: { en: 'WhatsApp and email', ar: 'واتساب والبريد' }, link: '/support', visible: true },
       { icon: 'shield', title: { en: '2-Year Warranty', ar: 'ضمان لمدة سنتين' }, link: '/page/warranty', visible: false },

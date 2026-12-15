@@ -473,9 +473,44 @@ async function loadPublicSettings() {
     seo: s?.seo,
     announcement: s?.announcement ?? { enabled: true, text: { ar: '', en: '' }, link: '' },
     // Product page trust benefits (Admin → Website content → Product page trust); visible ones, in order.
-    productTrust: ((s as { productTrust?: unknown[] } | null)?.productTrust ?? DEFAULT_PRODUCT_TRUST).filter((x) => (x as { visible?: boolean }).visible !== false),
+    productTrust: truthfulTrust((s as { productTrust?: unknown[] } | null)?.productTrust ?? DEFAULT_PRODUCT_TRUST, s?.commerce),
     supportChat: await supportChatPublic(s?.business),
   };
+}
+
+type TrustTitle = { ar?: string | null; en?: string | null };
+type TrustEntry = { icon?: string; title?: TrustTitle; visible?: boolean };
+const DEFAULT_TITLE = (icon: string) => DEFAULT_PRODUCT_TRUST.find((d) => d.icon === icon)?.title;
+const sameTitle = (a?: TrustTitle, b?: TrustTitle) => Boolean(a && b && a.ar === b.ar && a.en === b.en);
+const arDays = (n: number) => (n <= 10 ? `${n} أيام` : `${n} يومًا`);
+
+/**
+ * Visible product-page benefits. The shipped default titles ("30-Day Return/Refund",
+ * "2-Year Warranty") are rewritten from the settings the system enforces, so the badge can never
+ * promise more (or less) than the returns window and warranty actually give; a benefit whose
+ * feature is switched off is hidden. Titles an administrator wrote are shown as written.
+ */
+export function truthfulTrust(items: readonly unknown[], c: { returnsEnabled?: boolean | null; returnWindowDays?: number | null; warrantyEnabled?: boolean | null; warrantyMonths?: number | null } | null | undefined) {
+  const out: TrustEntry[] = [];
+  for (const raw of items as readonly TrustEntry[]) {
+    if (raw.visible === false) continue;
+    const item = { ...raw };
+    if (item.icon === 'return' && sameTitle(item.title, DEFAULT_TITLE('return'))) {
+      const n = Number(c?.returnWindowDays ?? 7);
+      if (c?.returnsEnabled === false || !n) continue;
+      item.title = { ar: `إرجاع واسترداد خلال ${arDays(n)}`, en: `${n}-Day Return/Refund` };
+    }
+    if (item.icon === 'shield' && sameTitle(item.title, DEFAULT_TITLE('shield'))) {
+      const m = Number(c?.warrantyMonths ?? 0);
+      if (!c?.warrantyEnabled || !m) continue;
+      item.title =
+        m % 12 === 0
+          ? { ar: m === 12 ? 'ضمان لمدة سنة' : m === 24 ? 'ضمان لمدة سنتين' : `ضمان لمدة ${m / 12} سنوات`, en: `${m / 12}-Year Warranty` }
+          : { ar: `ضمان لمدة ${m} ${m <= 10 ? 'أشهر' : 'شهرًا'}`, en: `${m}-Month Warranty` };
+    }
+    out.push(item);
+  }
+  return out;
 }
 
 /** Storefront chat launcher settings (modules/support-ai): only what visitors may know. Admin changes clear the public cache. */
