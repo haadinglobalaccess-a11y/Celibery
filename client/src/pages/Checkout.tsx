@@ -269,7 +269,7 @@ export default function Checkout() {
       if (redirectUrl) {
         const u = new URL(redirectUrl, window.location.origin);
         if (u.origin === window.location.origin) nav(u.pathname + u.search);
-        else window.location.assign(redirectUrl); // hosted payment page (Moyasar / Tabby)
+        else window.location.assign(redirectUrl); // hosted payment page (MyFatoorah / Moyasar / Tabby)
       } else nav(ret + (method === 'cod' ? '&cod=1' : ''));
     } catch (e) {
       const err = e as ApiError;

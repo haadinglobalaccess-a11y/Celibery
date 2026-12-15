@@ -13,6 +13,7 @@ import { emailError, emailServerLabel, toResendConfig, toSmtpConfig, toWhatsAppC
 import { deliverEmail, deliverWhatsApp, normalizeSaudiPhone } from '../../integrations/notifications';
 import { moyasarProvider } from '../../integrations/payments/moyasar';
 import { tabbyProvider } from '../../integrations/payments/tabby';
+import { myFatoorahProvider } from '../../integrations/payments/myfatoorah';
 import type { CredentialCheck } from '../../integrations/payments/types';
 import { decryptSecret } from '../../lib/secrets';
 import { IntegrationCredential, Notification, WITH_SECRETS } from '../../models';
@@ -52,8 +53,9 @@ const activateInput = z.object({
   confirm: z.string().trim().max(10).optional(),
 });
 
-const verifiers: Partial<Record<IntegrationKey, (values: Record<string, string>) => Promise<CredentialCheck>>> = {
+const verifiers: Partial<Record<IntegrationKey, (values: Record<string, string>, mode: Mode) => Promise<CredentialCheck>>> = {
   moyasar: (v) => moyasarProvider.verifyCredentials(v),
+  myfatoorah: (v, mode) => myFatoorahProvider.verifyCredentials(v, mode),
   tabby: (v) => tabbyProvider.verifyCredentials(v),
   smtp: (v) => verifySmtp(v),
   resend: (v) => verifyResend(v),
@@ -132,10 +134,10 @@ function decryptedValues(key: IntegrationKey, mode: Mode, doc: any): Record<stri
   return upgradeValues(key, out);
 }
 
-async function runVerification(key: IntegrationKey, values: Record<string, string>): Promise<CredentialCheck> {
+async function runVerification(key: IntegrationKey, values: Record<string, string>, mode: Mode): Promise<CredentialCheck> {
   const v = verifiers[key];
   if (!INTEGRATIONS[key].verifiable || !v) return { ok: false, status: 'unsupported', message: 'This integration cannot be tested automatically' };
-  return v(values);
+  return v(values, mode);
 }
 
 /** Ties a verification result to the exact values it tested (see verificationSubject). */
@@ -201,7 +203,7 @@ adminIntegrationRoutes.put(
     let verification: CredentialCheck | null = null;
     const secretChanged = secretFingerprint(key, next) !== secretFingerprint(key, current);
     if (inUse && def.verifiable && secretChanged) {
-      verification = await runVerification(key, next);
+      verification = await runVerification(key, next, mode);
       if (!verification.ok) throw unprocessable('VERIFICATION_FAILED', `The new credentials were not saved: ${verification.message}`);
     }
 
@@ -258,7 +260,7 @@ adminIntegrationRoutes.post(
     const doc = await IntegrationCredential.findOne({ provider: key }).select(WITH_SECRETS).lean();
     if (!doc) throw notFound('Saved credentials');
     const values = decryptedValues(key, mode, doc);
-    const check = await runVerification(key, values);
+    const check = await runVerification(key, values, mode);
     await IntegrationCredential.updateOne(
       { provider: key },
       { $set: { [`modes.${mode}.verification`]: { status: check.status, message: check.message, checkedAt: new Date(), fingerprint: secretFingerprint(key, values) } } },

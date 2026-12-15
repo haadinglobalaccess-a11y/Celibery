@@ -1,3 +1,4 @@
+import type { Id } from '../../lib/id';
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { env } from '../../config/env';
@@ -8,6 +9,7 @@ import { safeEqual } from '../../lib/tokens';
 import { securityEvent } from '../../lib/security-log';
 import { sandboxAllowed } from '../../integrations/payments';
 import { SandboxPayment } from '../../integrations/payments/sandbox';
+import { signMyFatoorahWebhook } from '../../integrations/payments/myfatoorah';
 import { Payment, ProcessedEvent } from '../../models';
 import { validate } from '../../middleware/validate';
 import { integration } from '../../integrations/credentials';
@@ -20,13 +22,13 @@ export const paymentRoutes = Router();
  * Webhook secret for a provider: the encrypted admin-managed value once an administrator manages
  * the integration, otherwise the legacy environment variable (read live).
  */
-function webhookSecret(provider: 'moyasar' | 'tabby'): string {
+function webhookSecret(provider: 'moyasar' | 'tabby' | 'myfatoorah'): string {
   const i = integration(provider);
-  if (i.source === 'admin') return i.values.webhookSecret ?? '';
+  if (i.source === 'admin' || provider === 'myfatoorah') return i.values.webhookSecret ?? '';
   return provider === 'moyasar' ? env.MOYASAR_WEBHOOK_SECRET : env.TABBY_WEBHOOK_SECRET;
 }
 
-type Claim = { decision: ClaimDecision; id?: unknown };
+type Claim = { decision: ClaimDecision; id?: Id };
 
 /**
  * Claims a webhook event for processing (webhook-lifecycle.ts). Exactly one delivery processes an
@@ -42,7 +44,7 @@ async function claimEvent(provider: string, eventId: string): Promise<Claim> {
   } catch (e) {
     if ((e as { code?: number }).code !== 11000) throw e;
   }
-  const existing = await ProcessedEvent.findOne({ provider, eventId }).lean<{ _id: unknown; status?: WebhookStatus; lockedUntil?: Date; attempts?: number; updatedAt?: Date }>();
+  const existing = await ProcessedEvent.findOne({ provider, eventId }).lean<{ _id: Id; status?: WebhookStatus; lockedUntil?: Date; attempts?: number; updatedAt?: Date }>();
   if (!existing) return { decision: 'in_progress' };
   const decision = claimDecision(existing, now);
   if (decision !== 'claim') return { decision };
@@ -55,7 +57,7 @@ async function claimEvent(provider: string, eventId: string): Promise<Claim> {
   return taken ? { decision: 'claim', id: existing._id } : { decision: 'in_progress' };
 }
 
-async function finishEvent(id: unknown, status: WebhookStatus, detail: { result?: string; error?: unknown } = {}) {
+async function finishEvent(id: Id, status: WebhookStatus, detail: { result?: string; error?: unknown } = {}) {
   await ProcessedEvent.updateOne(
     { _id: id },
     {
@@ -71,7 +73,7 @@ async function finishEvent(id: unknown, status: WebhookStatus, detail: { result?
 }
 
 /** Runs one webhook event through the lifecycle and answers the provider. */
-async function handleEvent(res: Response, provider: 'moyasar' | 'tabby', eventId: string, ref: string) {
+async function handleEvent(res: Response, provider: 'moyasar' | 'tabby' | 'myfatoorah', eventId: string, ref: string) {
   const claim = await claimEvent(provider, eventId);
   if (claim.decision !== 'claim') {
     const r = responseFor(claim.decision);
@@ -81,16 +83,16 @@ async function handleEvent(res: Response, provider: 'moyasar' | 'tabby', eventId
   if (!payment) {
     // Possibly a delivery that raced ahead of our own record: allowed to be retried later.
     logger.warn('Webhook for unknown payment', { provider, ref });
-    await finishEvent(claim.id, 'ignored', { result: 'unknown_payment' });
+    await finishEvent(claim.id!, 'ignored', { result: 'unknown_payment' });
     return ok(res, { ignored: true });
   }
   try {
     // The webhook body is never trusted for the outcome: the status is fetched from the gateway.
     const result = await verifyPayment(String(payment._id));
-    await finishEvent(claim.id, 'processed', { result: String(result) });
+    await finishEvent(claim.id!, 'processed', { result: String(result) });
     return ok(res, { result });
   } catch (err) {
-    await finishEvent(claim.id, 'failed', { error: err });
+    await finishEvent(claim.id!, 'failed', { error: err });
     logger.warn('Webhook processing failed — the provider will retry', { provider, eventId, err: sanitizeError(err) });
     throw err; // non-2xx → the provider re-delivers
   }
@@ -126,6 +128,40 @@ paymentRoutes.post(
     const body = req.body as { id?: string; status?: string };
     if (!body?.id) return ok(res, { ignored: true });
     return handleEvent(res, 'tabby', `${body.id}:${String(body.status ?? '').toLowerCase()}`, String(body.id));
+  }),
+);
+
+/**
+ * MyFatoorah webhook (v2) — authenticated by the MyFatoorah-Signature header: base64
+ * HMAC-SHA256, with the portal's webhook secret key, over the event's documented fields
+ * ("Invoice.Id=…,Invoice.Status=…"). Payment events then fetch the real status from MyFatoorah
+ * (GetPaymentStatus); the webhook body is never trusted for the outcome.
+ */
+paymentRoutes.post(
+  '/webhooks/myfatoorah',
+  ah(async (req: Request, res: Response) => {
+    const secret = webhookSecret('myfatoorah');
+    const body = req.body as {
+      Event?: { Code?: number | string; Name?: string };
+      Data?: { Invoice?: { Id?: number | string }; Transaction?: { PaymentId?: string; Status?: string } };
+    };
+    const code = Number(body?.Event?.Code);
+    const given = req.get('myfatoorah-signature') ?? '';
+    const expected = secret ? signMyFatoorahWebhook(code, body?.Data, secret) : null;
+    if (!secret || !given || !expected || !safeEqual(given, expected)) {
+      // Unsigned event types (balance transfers, suppliers…) are acknowledged without action.
+      if (secret && given && expected === null) return ok(res, { ignored: true });
+      securityEvent('webhook.bad_signature', req, { provider: 'myfatoorah', configured: Boolean(secret) });
+      throw forbidden('Invalid webhook signature');
+    }
+    // Refund status changes are settled by refund reconciliation (GetRefundStatus); acknowledge.
+    if (code !== 1) return ok(res, { ignored: true });
+    const invoiceId = body.Data?.Invoice?.Id;
+    if (invoiceId === undefined || invoiceId === null || invoiceId === '') return ok(res, { ignored: true });
+    const tx = body.Data?.Transaction ?? {};
+    // One record per invoice + attempt + outcome: a failed attempt never masks a later success.
+    const eventId = `${invoiceId}:${tx.PaymentId ?? ''}:${String(tx.Status ?? '').toLowerCase()}`;
+    return handleEvent(res, 'myfatoorah', eventId.slice(0, 200), String(invoiceId));
   }),
 );
 

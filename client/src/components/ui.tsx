@@ -161,7 +161,7 @@ export function PayLogos() {
   const i18n = useMaybeI18n();
   if (!pay || !(pay.card || pay.applepay || pay.stcpay || pay.tabby)) return null;
   // Official badges (public/payment-logos/README.md), only for methods enabled in Admin → Payments.
-  // Card payments run through Moyasar, which accepts mada, Visa and Mastercard.
+  // Card payments run through MyFatoorah or Moyasar, which accept mada, Visa and Mastercard.
   const brands: [boolean | undefined, string, string][] = [
     [pay.card, 'mada', 'mada'],
     [pay.card, 'visa', 'Visa'],

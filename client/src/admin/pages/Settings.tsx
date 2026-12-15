@@ -407,14 +407,15 @@ export function SettingsPage() {
                   <>
                     {' '}
                     Card gateway right now: <strong>{diag.cardGateway}</strong>
-                    {diag.cardGateway === 'sandbox' ? ' (test simulator — no real payments)' : ''}.
+                    {diag.cardGateway === 'sandbox' ? ' (test simulator — no real payments)' : ''}
+                    {diag.cardGateway === 'myfatoorah' ? ' (MyFatoorah is used whenever it is enabled; switch it off to fall back to Moyasar)' : ''}.
                   </>
                 ) : null}
               </p>
             </Card>
           ) : null}
           {canPayments ? (
-            <Integrations only={['moyasar', 'tabby']} />
+            <Integrations only={['myfatoorah', 'moyasar', 'tabby']} />
           ) : (
             <Card title="Payment gateways">
               <p className="muted">Only Super Administrators (permission “payments:manage”) can view or change payment gateway credentials.</p>

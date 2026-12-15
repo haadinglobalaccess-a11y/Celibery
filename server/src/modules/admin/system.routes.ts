@@ -230,7 +230,7 @@ adminSystemRoutes.get(
 // ---- Payments (gateway records; never card data) ----
 const paymentList = z.object({
   status: z.enum(['initiated', 'pending', 'authorized', 'paid', 'failed', 'cancelled', 'expired', 'refunded', 'partially_refunded']).optional(),
-  provider: z.enum(['sandbox', 'moyasar', 'tabby', 'cod']).optional(),
+  provider: z.enum(['sandbox', 'moyasar', 'myfatoorah', 'tabby', 'cod']).optional(),
   method: z.string().trim().max(20).optional(),
   q: z.string().trim().max(120).optional(),
   from: z.coerce.date().optional(),

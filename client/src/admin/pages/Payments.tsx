@@ -6,7 +6,7 @@ import { useAT } from '../i18n';
 import { AHead, EmptyState, ErrorPanel, Modal, Pager, SkeletonTable } from '../kit';
 
 /**
- * Admin → Payments: every gateway payment record (Moyasar, Tabby, sandbox). Only what the store
+ * Admin → Payments: every gateway payment record (MyFatoorah, Moyasar, Tabby, sandbox). Only what the store
  * keeps — gateway references, amounts, statuses and the event history. No card data exists here:
  * customers pay on the gateway's own hosted page.
  */
@@ -29,7 +29,7 @@ type Payload = { items: PaymentRow[]; total: number; page: number; pages: number
 
 const STATUSES = ['paid', 'pending', 'authorized', 'initiated', 'failed', 'cancelled', 'expired', 'partially_refunded', 'refunded'];
 const TONE: Record<string, string> = { paid: 'st--paid', partially_refunded: 'st--cod', refunded: 'st--neutral', failed: 'st--negative', cancelled: 'st--negative', expired: 'st--negative', pending: 'st--cod', authorized: 'st--cod', initiated: 'st--neutral' };
-const PROVIDER: Record<string, string> = { moyasar: 'Moyasar', tabby: 'Tabby', sandbox: 'Sandbox (test)', cod: 'Cash on delivery' };
+const PROVIDER: Record<string, string> = { myfatoorah: 'MyFatoorah', moyasar: 'Moyasar', tabby: 'Tabby', sandbox: 'Sandbox (test)', cod: 'Cash on delivery' };
 const label = (s: string) => s.replace(/_/g, ' ');
 
 function Chip({ status }: { status: string }) {
