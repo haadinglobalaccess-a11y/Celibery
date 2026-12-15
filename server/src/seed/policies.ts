@@ -1,5 +1,6 @@
 /**
- * CELIBERY policy pages (version 2, 1 December 2026).
+ * CELIBERY policy pages (version 3, 15 December 2026: payment providers from the active gateways,
+ * statutory 7-day withdrawal right, complaints to the Ministry of Commerce).
  *
  * Written from how the store actually works (return rules, refund ledger, warranty settings, delivery
  * settings, payment gateways, data retention) — nothing invented. Store facts are placeholders
@@ -21,7 +22,7 @@ const j = (...lines: string[]) => lines.join('\n');
 const contactAr = j('- البريد الإلكتروني: {{email}}', '- واتساب: {{whatsapp}}', '- الهاتف: {{phone}}', '- أوقات خدمة العملاء: {{supportHours}}');
 const contactEn = j('- Email: {{email}}', '- WhatsApp: {{whatsapp}}', '- Phone: {{phone}}', '- Customer service hours: {{supportHours}}');
 
-export const POLICY_PAGES = [
+const POLICY_PAGES_V2 = [
   // ---------------------------------------------------------------------------------------------
   {
     slug: 'shipping',
@@ -566,3 +567,57 @@ export const POLICY_PAGES = [
     },
   },
 ];
+
+/**
+ * Version 3 (15 December 2026) changes, applied by the migration to pages still holding the v2
+ * text (seed/policy-upgrade.ts). Each is idempotent: `find` is replaced only while it is present.
+ */
+export const POLICY_V3_PATCHES: { slug: string; lang: 'ar' | 'en'; find: string; replace: string }[] = [
+  // Payment providers come from the active gateways (MyFatoorah, Moyasar, Tabby) instead of fixed names.
+  { slug: 'privacy', lang: 'ar', find: '- مزودي الدفع (مثل Moyasar وتابي)، لمعالجة الدفع والاسترداد.', replace: '- مزودي الدفع المرخّصين ({{paymentProviders}})، لمعالجة الدفع والاسترداد.' },
+  { slug: 'privacy', lang: 'en', find: '- Payment providers (such as Moyasar and Tabby), to process payments and refunds.', replace: '- Licensed payment providers ({{paymentProviders}}), to process payments and refunds.' },
+  // Statutory withdrawal right (E-Commerce Law): stated plainly next to the store's own window.
+  {
+    slug: 'returns',
+    lang: 'ar',
+    find: '- تظهر آخر مهلة لطلب الإرجاع في صفحة الطلب.',
+    replace: '- تظهر آخر مهلة لطلب الإرجاع في صفحة الطلب.\n- لا تقل هذه المدة عن سبعة أيام من تاريخ الاستلام، وهي مدة حق المستهلك في فسخ العقد وفق نظام التجارة الإلكترونية ولائحته التنفيذية، ولا تخل هذه السياسة بأي من حقوقك النظامية.',
+  },
+  {
+    slug: 'returns',
+    lang: 'en',
+    find: '- The last day to request a return is shown on your order page.',
+    replace: '- The last day to request a return is shown on your order page.\n- This period is never shorter than the 7 days from receipt that the Saudi E-Commerce Law and its Implementing Regulations give consumers to withdraw, and this policy does not limit any of your statutory rights.',
+  },
+  // Complaints: first to us, then the Ministry of Commerce.
+  {
+    slug: 'terms',
+    lang: 'ar',
+    find: '## النظام المطبق\n',
+    replace: '## الشكاوى\nإذا واجهت أي مشكلة في طلبك فتواصل معنا أولًا عبر وسائل التواصل أدناه وسنعمل على حلها. وإذا لم تُحل، يحق لك تقديم بلاغ إلى وزارة التجارة عبر الرقم الموحد 1900 أو تطبيق «بلاغ تجاري» أو موقع الوزارة mc.gov.sa.\n\n## النظام المطبق\n',
+  },
+  {
+    slug: 'terms',
+    lang: 'en',
+    find: '## Governing law\n',
+    replace: '## Complaints\nIf something goes wrong with your order, contact us first using the details below and we will work to resolve it. If it is not resolved, you can file a complaint with the Saudi Ministry of Commerce on its unified number 1900, through the "Balagh Tijari" app, or at mc.gov.sa.\n\n## Governing law\n',
+  },
+];
+
+/** Applies the v3 patches to a page body; returns null when nothing changed. */
+export function applyPolicyPatches(slug: string, body: { ar?: string | null; en?: string | null }) {
+  const out = { ar: body.ar ?? '', en: body.en ?? '' };
+  let changed = false;
+  for (const p of POLICY_V3_PATCHES) {
+    if (p.slug !== slug) continue;
+    const text = out[p.lang];
+    // Already applied (the replacement contains the original line), or edited away: skip.
+    if (!text.includes(p.find) || text.includes(p.replace)) continue;
+    out[p.lang] = text.replace(p.find, p.replace);
+    changed = true;
+  }
+  return changed ? out : null;
+}
+
+/** Current policy texts: v2 with the v3 patches applied. */
+export const POLICY_PAGES = POLICY_PAGES_V2.map((p) => ({ ...p, body: applyPolicyPatches(p.slug, p.body) ?? p.body }));

@@ -78,4 +78,4 @@ A missed heartbeat alerts the owner and the developer within 26 h.
 |---|---|---|---|---|---|
 | | | | | | |
 
-The earlier local synthetic drill (13 Nov, `BACKUP_RECOVERY_REPORT.md`) proved the verifier works. It says **nothing** about production backups.
+The earlier local synthetic drill (13 Nov, `scripts/verify-restore.mjs`) proved the verifier works. It says **nothing** about production backups.

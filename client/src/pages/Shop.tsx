@@ -10,7 +10,7 @@ import { colourName, connectorLabel, formatInt, L, placeholderFor } from '../lib
 import { cloudinaryAt, responsiveImg } from '../lib/media';
 import { useApi, useCached } from '../lib/hooks';
 import { useSeo } from '../lib/useSeo';
-import { seoCopy } from '../lib/seoCopy';
+import { categoryFacts, seoCopy } from '../lib/seoCopy';
 import type { Category, Collection, Facets, ProductCardData } from '../lib/types';
 import { storeCopy } from '../storefront/copy';
 import { TrustStrip } from '../storefront/TrustStrip';
@@ -146,6 +146,15 @@ function CategoryNav({ current }: { current?: string }) {
 
 const DARK = new Set(['obsidian', 'graphite', 'midnight', 'studio']);
 
+/** The current filters with another page number (page 1 has no parameter). */
+function pageSearch(params: URLSearchParams, n: number) {
+  const next = new URLSearchParams(params);
+  if (n > 1) next.set('page', String(n));
+  else next.delete('page');
+  const s = next.toString();
+  return s ? `?${s}` : '';
+}
+
 export default function Shop({ mode, collectionSlug }: { mode: Mode; collectionSlug?: string }) {
   const { t, lang, p } = useI18n();
   const { slug } = useParams();
@@ -246,20 +255,29 @@ export default function Shop({ mode, collectionSlug }: { mode: Mode; collectionS
   const catSeo = cat.data?.category.seo;
   const seoTitle =
     mode === 'category'
-      ? L(catSeo?.title, lang) || (title ? seoCopy.categoryTitle(lang, title) : '')
+      ? L(catSeo?.title, lang) || (title ? seoCopy.categoryTitle(lang, title, slug) : '')
       : mode === 'all'
         ? seoCopy.shopTitle(lang)
         : title;
   const seoDescription =
     mode === 'category'
-      ? L(catSeo?.description, lang) || L(cat.data?.category.description, lang) || (title ? seoCopy.categoryDescription(lang, title, cat.data?.category.productCount) : undefined)
+      ? L(catSeo?.description, lang) || L(cat.data?.category.description, lang) || (title ? seoCopy.categoryDescription(lang, title, categoryFacts(cat.data?.facets), slug) : undefined)
       : mode === 'all'
         ? seoCopy.shopDescription(lang, (allCategories ?? []).map((x) => L(x.name, lang)))
         : mode === 'collection'
           ? L(col.data?.description, lang) || (colSlug === 'bundles' ? t.home.bundlesText : title ? seoCopy.collectionDescription(lang, title, col.data?.products?.length) : undefined)
           : undefined;
+  // Page 2, 3… are their own pages (self-canonical); filters and sorting fold into the plain listing.
+  const pageNo = Math.max(1, Math.floor(Number(params.get('page') ?? 1)) || 1);
   useSeo(seoTitle || t.shop.title, seoDescription, {
-    noindex: mode === 'search' || (mode === 'category' && cat.error?.status === 404) || Boolean(colSlug && col.error?.status === 404),
+    canonicalQuery: mode !== 'search' && pageNo > 1 ? `?page=${pageNo}` : '',
+    noindex:
+      mode === 'search' ||
+      (mode === 'category' && cat.error?.status === 404) ||
+      Boolean(colSlug && col.error?.status === 404) ||
+      // /collection/bundles repeats /bundles (the indexed address); an empty collection is a thin page.
+      (mode === 'collection' && !collectionSlug && slug === 'bundles') ||
+      (mode === 'collection' && col.data !== undefined && col.data !== null && !col.data.products?.length),
     image: mode === 'category' ? cat.data?.category.image?.url : mode === 'collection' ? col.data?.image?.url : undefined,
   });
 
@@ -374,13 +392,26 @@ export default function Shop({ mode, collectionSlug }: { mode: Mode; collectionS
             )}
             {state.pages > 1 ? (
               <nav className="cx-pager" aria-label={t.a11y.pagination}>
-                <button className="cx-btn cx-btn--ghost cx-btn--sm" disabled={page <= 1} onClick={() => set('page', String(page - 1))}>
-                  {t.shop.prev}
-                </button>
+                {/* Real links (crawlers follow them to every product); disabled ends stay buttons. */}
+                {page > 1 ? (
+                  <Link className="cx-btn cx-btn--ghost cx-btn--sm" to={{ search: pageSearch(params, page - 1) }} rel="prev">
+                    {t.shop.prev}
+                  </Link>
+                ) : (
+                  <button className="cx-btn cx-btn--ghost cx-btn--sm" disabled>
+                    {t.shop.prev}
+                  </button>
+                )}
                 <span>{t.shop.page(page, state.pages)}</span>
-                <button className="cx-btn cx-btn--ghost cx-btn--sm" disabled={page >= state.pages} onClick={() => set('page', String(page + 1))}>
-                  {t.shop.next}
-                </button>
+                {page < state.pages ? (
+                  <Link className="cx-btn cx-btn--ghost cx-btn--sm" to={{ search: pageSearch(params, page + 1) }} rel="next">
+                    {t.shop.next}
+                  </Link>
+                ) : (
+                  <button className="cx-btn cx-btn--ghost cx-btn--sm" disabled>
+                    {t.shop.next}
+                  </button>
+                )}
               </nav>
             ) : null}
           </section>

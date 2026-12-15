@@ -1,4 +1,4 @@
-# Payment gateway configuration (Moyasar, Tabby)
+# Payment gateway configuration (MyFatoorah, Moyasar, Tabby)
 
 ## Before anything: the encryption key (developer)
 
@@ -38,6 +38,49 @@ Existing deployments that use `MOYASAR_*` / `TABBY_*` environment variables keep
 
 ## Payment status and refunds
 
-An order becomes paid only after the server fetches the status from the gateway (webhook body and browser redirect are never trusted). See `docs/ADMIN-SETTINGS-GUIDE.md` → Refunds, and `docs/UPGRADE-REPORT-2026-11-03.md` §2 for how uncertain refunds are protected.
+An order becomes paid only after the server fetches the status from the gateway (webhook body and browser redirect are never trusted). See `docs/ADMIN-SETTINGS-GUIDE.md` → Refunds. Uncertain refunds are reserved and reconciled with the gateway (`server/src/modules/payments/refund.service.ts`).
 
 **Status: neither gateway has been tested with real credentials yet.** Treat steps 1–6 as the acceptance test.
+
+## MyFatoorah
+
+MyFatoorah takes card (mada, Visa, Mastercard), Apple Pay and STC Pay on its own hosted page.
+**When MyFatoorah is enabled it is the card gateway** (it wins over Moyasar). Switch it off to
+fall back to Moyasar. Tabby stays separate.
+
+### What the client gives you
+
+- An **API token**: MyFatoorah portal → Integration Settings → API Key → Add. Give it the
+  permissions for payments, payment status and refunds.
+- The **country** of the account (Saudi Arabia, Kuwait, UAE…). It picks the live API server:
+  Saudi Arabia `api-sa.myfatoorah.com`, UAE `api-ae.…`, Qatar `api-qa.…`, Egypt `api-eg.…`,
+  Kuwait / Bahrain / Oman / Jordan `api.myfatoorah.com`.
+- For testing: a demo account (`demo.myfatoorah.com`) token. Test mode always calls
+  `apitest.myfatoorah.com`. MyFatoorah's docs also publish a shared demo token (api-key page).
+
+### Setup (Admin → Settings → Payments → MyFatoorah)
+
+1. Test slot: paste the demo token and choose the country. Click **Test connection**. It lists
+   the methods enabled on the account and creates nothing.
+2. Webhook (recommended): portal → Integration Settings → Webhook Settings → enable,
+   choose **version 2**, enable **secret key**, URL
+   `https://<api-domain>/api/webhooks/myfatoorah`, events "Transaction status changed" and
+   "Refund status changed". Paste the secret key into **Webhook secret key**.
+3. Enable, then pay one order with a test card (e.g. mada `4464040000000007` 02/29 CVV 123,
+   Visa/Master `5123450000000008` 01/39 CVV 100). Check that the order becomes paid.
+4. Live slot: the live token + country (+ live webhook secret), Test connection, switch to live.
+
+### How it works
+
+- Checkout "card" → `SendPayment` (link) limited to the card methods. The customer picks mada /
+  Visa / Mastercard on MyFatoorah. "Apple Pay" / "STC Pay" → `ExecutePayment` with that method.
+  A method the account has not enabled gives a clear error.
+- The return page and the webhook only trigger a check. The status always comes from
+  `GetPaymentStatus` (by InvoiceId), and the amount is matched against the order.
+- Refunds use `MakeRefund` (by InvoiceId). Uncertain refunds are reconciled with
+  `GetRefundStatus`.
+- Order number → `CustomerReference`, our payment id → `UserDefinedField`, so a payment can be
+  found in the MyFatoorah portal.
+- The amounts assume the account is in SAR (or shows SAR). If the account's base currency is
+  different, MyFatoorah converts it. An amount that does not match goes to manual review and
+  is never confirmed silently.

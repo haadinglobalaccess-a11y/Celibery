@@ -1,8 +1,9 @@
-import type { FilterQuery, Types } from 'mongoose';
+import type { Id } from '../../lib/id';
+import type { QueryFilter, Types } from 'mongoose';
 import { escapeRegex } from '../../lib/http';
 import { notFound } from '../../lib/errors';
 import { cleanLocLine, cleanLocRich } from '../../lib/text';
-import { AiConfig, Banner, Campaign, Category, Discount, Order, Product, ProductCollection, Review, getSettings, type ProductDoc } from '../../models';
+import { AiConfig, Banner, Campaign, Category, Discount, Order, Product, ProductCollection, Review, getSettings, type CONNECTORS, type ProductDoc } from '../../models';
 import { DEFAULT_PRODUCT_TRUST } from '../../models/Settings';
 import type { ProductListQuery } from './catalog.schemas';
 import { availablePaymentMethods } from '../payments/payment.service';
@@ -133,7 +134,7 @@ export function listProducts(q: ProductListQuery) {
 
 async function loadProducts(q: ProductListQuery) {
   const settings = await cachedSettings();
-  const filter: FilterQuery<ProductDoc> = { status: 'active' };
+  const filter: QueryFilter<ProductDoc> = { status: 'active' };
   let category = null;
   if (q.category) {
     category = await Category.findOne({ slug: q.category, active: true }).lean();
@@ -160,7 +161,7 @@ async function loadProducts(q: ProductListQuery) {
   }
   if (q.capacity?.length) filter['attributes.capacityMah'] = { $in: q.capacity };
   if (q.power?.length) filter['attributes.powerW'] = { $in: q.power };
-  if (q.connector?.length) filter['attributes.connectors'] = { $in: q.connector };
+  if (q.connector?.length) filter['attributes.connectors'] = { $in: q.connector as (typeof CONNECTORS)[number][] };
   if (q.color?.length) filter['attributes.color.key'] = { $in: q.color };
   if (q.inStock) filter.stock = { $gt: 0 };
 
@@ -247,7 +248,7 @@ async function loadProduct(slug: string) {
 }
 
 /** Approved reviews only: average, count and the 5→1 star distribution (always computed, never stored). */
-export async function reviewSummary(productId: unknown) {
+export async function reviewSummary(productId: Id) {
   const rows = await Review.aggregate<{ _id: number; n: number }>([{ $match: { product: productId, status: 'approved' } }, { $group: { _id: '$rating', n: { $sum: 1 } } }]);
   const distribution: Record<'1' | '2' | '3' | '4' | '5', number> = { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 };
   let count = 0;
@@ -282,7 +283,7 @@ function bundleValue(p: { price: number; isBundle?: boolean; availableFrom?: Dat
 /** The best automatic offer that can apply to this product (by product, category or store-wide). */
 async function productOffer(p: { _id: Types.ObjectId; category: unknown }) {
   const now = new Date();
-  const categoryId = (p.category as { _id?: unknown } | null)?._id ?? p.category;
+  const categoryId = ((p.category as { _id?: Id } | null)?._id ?? p.category) as Id;
   const offers = await Discount.find({
     active: true,
     automatic: true,
@@ -472,9 +473,44 @@ async function loadPublicSettings() {
     seo: s?.seo,
     announcement: s?.announcement ?? { enabled: true, text: { ar: '', en: '' }, link: '' },
     // Product page trust benefits (Admin → Website content → Product page trust); visible ones, in order.
-    productTrust: ((s as { productTrust?: unknown[] } | null)?.productTrust ?? DEFAULT_PRODUCT_TRUST).filter((x) => (x as { visible?: boolean }).visible !== false),
+    productTrust: truthfulTrust((s as { productTrust?: unknown[] } | null)?.productTrust ?? DEFAULT_PRODUCT_TRUST, s?.commerce),
     supportChat: await supportChatPublic(s?.business),
   };
+}
+
+type TrustTitle = { ar?: string | null; en?: string | null };
+type TrustEntry = { icon?: string; title?: TrustTitle; visible?: boolean };
+const DEFAULT_TITLE = (icon: string) => DEFAULT_PRODUCT_TRUST.find((d) => d.icon === icon)?.title;
+const sameTitle = (a?: TrustTitle, b?: TrustTitle) => Boolean(a && b && a.ar === b.ar && a.en === b.en);
+const arDays = (n: number) => (n <= 10 ? `${n} أيام` : `${n} يومًا`);
+
+/**
+ * Visible product-page benefits. The shipped default titles ("30-Day Return/Refund",
+ * "2-Year Warranty") are rewritten from the settings the system enforces, so the badge can never
+ * promise more (or less) than the returns window and warranty actually give; a benefit whose
+ * feature is switched off is hidden. Titles an administrator wrote are shown as written.
+ */
+export function truthfulTrust(items: readonly unknown[], c: { returnsEnabled?: boolean | null; returnWindowDays?: number | null; warrantyEnabled?: boolean | null; warrantyMonths?: number | null } | null | undefined) {
+  const out: TrustEntry[] = [];
+  for (const raw of items as readonly TrustEntry[]) {
+    if (raw.visible === false) continue;
+    const item = { ...raw };
+    if (item.icon === 'return' && sameTitle(item.title, DEFAULT_TITLE('return'))) {
+      const n = Number(c?.returnWindowDays ?? 7);
+      if (c?.returnsEnabled === false || !n) continue;
+      item.title = { ar: `إرجاع واسترداد خلال ${arDays(n)}`, en: `${n}-Day Return/Refund` };
+    }
+    if (item.icon === 'shield' && sameTitle(item.title, DEFAULT_TITLE('shield'))) {
+      const m = Number(c?.warrantyMonths ?? 0);
+      if (!c?.warrantyEnabled || !m) continue;
+      item.title =
+        m % 12 === 0
+          ? { ar: m === 12 ? 'ضمان لمدة سنة' : m === 24 ? 'ضمان لمدة سنتين' : `ضمان لمدة ${m / 12} سنوات`, en: `${m / 12}-Year Warranty` }
+          : { ar: `ضمان لمدة ${m} ${m <= 10 ? 'أشهر' : 'شهرًا'}`, en: `${m}-Month Warranty` };
+    }
+    out.push(item);
+  }
+  return out;
 }
 
 /** Storefront chat launcher settings (modules/support-ai): only what visitors may know. Admin changes clear the public cache. */

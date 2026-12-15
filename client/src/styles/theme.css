@@ -1,0 +1,58 @@
+html[data-theme='light'] { color-scheme: light; }
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: #f3f6f7;
+  --ink-2: #dce4e8;
+  --paper: #101417;
+  --surface: #191f24;
+  --surface-2: #252e35;
+  --line: #344149;
+  --muted: #b1bdc5;
+  --muted-2: #96a5ae;
+  --accent-text: color-mix(in srgb, var(--accent) 75%, #fff);
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, #101417);
+  --success: #7cdbb6;
+  --success-bg: #14382b;
+  --warning: #f4c779;
+  --warning-bg: #382b16;
+  --danger: #ff9aa2;
+  --danger-bg: #3b2026;
+  --cx-line: #344149;
+  --cx-stage: radial-gradient(110% 85% at 50% 12%, #2a3237 0%, #171c1f 50%, #0d1012 100%);
+}
+
+html[data-theme='dark'] body .header,
+html[data-theme='dark'] body .header.is-scrolled,
+html[data-theme='dark'] .header .mega,
+html[data-theme='dark'] body .sticky-buy {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+html[data-theme='dark'] :is(.cx-input, .cx-field, .cx-select, .cx-chip, .cx-tag:not(.cx-tag--accent), .cx-round, .cx-pdp__purchase, .gallery__hint, .gallery__count, .gallery__nav, .cx-closing__form, .cx-bag .code-form, .cx-checkout .code-form, .cx-checkout .panel, .cx-checkout .pay-option, .account nav, .cx-tabs button[aria-selected='true']) {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+html[data-theme='dark'] .cx-btn--solid {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+html[data-theme='dark'] .cx-btn--light { color: #111; }
+html[data-theme='dark'] .btn--primary { background: var(--accent); color: var(--accent-ink); }
+html[data-theme='dark'] :is(.btn--light, .btn--outline:hover, .btn--on-dark:hover, .cx-round:not(:disabled):hover) { color: #111; }
+html[data-theme='dark'] .cx-footer .footer__social a:hover { color: #111; }
+html[data-theme='dark'] #main .cx-checkout :is(.input, .textarea):focus { background: var(--surface); }
+html[data-theme='dark'] .header .header__actions > .icon-btn:hover { background: var(--surface-2); }
+html[data-theme='dark'] .cx-pdp .gallery__main img { mix-blend-mode: normal; }
+
+.header .header__actions > .theme-toggle { flex-shrink: 0; }
+
+@media (max-width: 389px) {
+  .header .header__actions > .icon-btn { width: 34px; }
+  .header .lang-switch { padding-inline: 6px; }
+  .header__bar { gap: 6px; }
+}

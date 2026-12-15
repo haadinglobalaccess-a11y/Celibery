@@ -49,7 +49,7 @@ export type IntegrationDef = {
   verifyFields?: string[];
 };
 
-export const INTEGRATION_KEYS = ['moyasar', 'tabby', 'imile', 'smtp', 'resend', 'whatsapp', 's3', 'gemini', 'openai', 'anthropic', 'openrouter', 'groq', 'custom'] as const;
+export const INTEGRATION_KEYS = ['moyasar', 'myfatoorah', 'tabby', 'imile', 'smtp', 'resend', 'whatsapp', 's3', 'gemini', 'openai', 'anthropic', 'openrouter', 'groq', 'custom'] as const;
 /** LLM providers (modules/ai/llm): same keys as the AI provider registry. */
 export const AI_INTEGRATION_KEYS = ['gemini', 'openai', 'anthropic', 'openrouter', 'groq', 'custom'] as const;
 export type IntegrationKey = (typeof INTEGRATION_KEYS)[number];
@@ -83,6 +83,51 @@ export const INTEGRATIONS: Record<IntegrationKey, IntegrationDef> = {
       { key: 'publishableKey', label: 'Publishable key', secret: false, required: false, hint: 'pk_test_… or pk_live_…', maxLength: 200 },
       { key: 'secretKey', label: 'Secret API key', secret: true, required: true, hint: 'sk_test_… or sk_live_…', maxLength: 200 },
       { key: 'webhookSecret', label: 'Webhook shared secret', secret: true, required: false, hint: 'The secret token set on the webhook in the Moyasar dashboard', maxLength: 200 },
+    ],
+  },
+  myfatoorah: {
+    key: 'myfatoorah',
+    label: 'MyFatoorah (mada, Visa, Mastercard, Apple Pay, STC Pay)',
+    kind: 'payment',
+    verifiable: true,
+    inUse: true,
+    docsUrl: 'https://docs.myfatoorah.com/docs/overview',
+    verifyFields: ['apiKey', 'country'],
+    fields: [
+      {
+        key: 'apiKey',
+        label: 'API token',
+        secret: true,
+        required: true,
+        hint: 'MyFatoorah portal → Integration Settings → API Key (test mode: the token of the demo account, demo.myfatoorah.com)',
+        maxLength: 1500,
+      },
+      {
+        key: 'country',
+        label: 'Account country',
+        secret: false,
+        required: true,
+        hint: 'Country of the MyFatoorah account — chooses the live API server (test mode always uses apitest.myfatoorah.com)',
+        maxLength: 3,
+        options: [
+          { value: 'SAU', label: 'Saudi Arabia (api-sa.myfatoorah.com)' },
+          { value: 'KWT', label: 'Kuwait (api.myfatoorah.com)' },
+          { value: 'ARE', label: 'United Arab Emirates (api-ae.myfatoorah.com)' },
+          { value: 'QAT', label: 'Qatar (api-qa.myfatoorah.com)' },
+          { value: 'BHR', label: 'Bahrain (api.myfatoorah.com)' },
+          { value: 'OMN', label: 'Oman (api.myfatoorah.com)' },
+          { value: 'JOR', label: 'Jordan (api.myfatoorah.com)' },
+          { value: 'EGY', label: 'Egypt (api-eg.myfatoorah.com)' },
+        ],
+      },
+      {
+        key: 'webhookSecret',
+        label: 'Webhook secret key',
+        secret: true,
+        required: false,
+        hint: 'Portal → Integration Settings → Webhook Settings: enable webhook v2 + "secret key", URL https://<api-domain>/api/webhooks/myfatoorah',
+        maxLength: 500,
+      },
     ],
   },
   tabby: {
@@ -282,6 +327,10 @@ export function validateFieldValue(integration: IntegrationKey, field: string, m
     const p = field === 'secretKey' ? 'sk' : 'pk';
     const expected = `${p}_${mode}_`;
     if (!value.startsWith(expected)) return `${def.label} for ${mode} mode must start with "${expected}"`;
+  }
+  if (integration === 'myfatoorah') {
+    if (field === 'apiKey' && value.length < 20) return 'This is too short to be a MyFatoorah API token — paste the full token';
+    if (field === 'country' && !['SAU', 'KWT', 'ARE', 'QAT', 'BHR', 'OMN', 'JOR', 'EGY'].includes(value)) return 'Choose the country of the MyFatoorah account';
   }
   if (integration === 'tabby' && (field === 'secretKey' || field === 'publicKey')) {
     const p = field === 'secretKey' ? 'sk' : 'pk';

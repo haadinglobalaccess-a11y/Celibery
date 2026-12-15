@@ -12,6 +12,7 @@
  * owner alerts. A refused message is never lost silently: it is recorded as "skipped" with the
  * reason, a security event is logged and the owner is alerted (once per hour).
  */
+import type { Types } from 'mongoose';
 import { env } from '../../config/env';
 import { alertOwner } from '../../lib/alerts';
 import { securityEvent } from '../../lib/security-log';
@@ -35,7 +36,7 @@ export async function checkSendingCap(channel: Channel, to: string, template: st
   if (EXEMPT.test(template)) return { ok: true };
   const l = limits(channel);
   const now = Date.now();
-  const sent = { channel, status: 'sent', template: { $not: EXEMPT } };
+  const sent = { channel, status: 'sent' as const, template: { $not: EXEMPT } };
   const [perRecipient, lastHour, lastDay] = await Promise.all([
     Notification.countDocuments({ ...sent, to, createdAt: { $gte: new Date(now - DAY) } }),
     Notification.countDocuments({ ...sent, createdAt: { $gte: new Date(now - HOUR) } }),
@@ -49,7 +50,7 @@ export async function checkSendingCap(channel: Channel, to: string, template: st
 }
 
 /** Records a refused send (log + security event + owner alert). The caller decides retry vs skip. */
-export async function reportCapReached(channel: Channel, to: string, template: string, check: Extract<CapCheck, { ok: false }>, ctx: { order?: unknown; user?: unknown } = {}) {
+export async function reportCapReached(channel: Channel, to: string, template: string, check: Extract<CapCheck, { ok: false }>, ctx: { order?: Types.ObjectId | string; user?: Types.ObjectId | string } = {}) {
   await Notification.create({ channel, to, template, order: ctx.order, user: ctx.user, status: 'skipped', detail: check.reason }).catch(() => undefined);
   securityEvent('messaging.cap_reached', null, { channel, scope: check.scope, template });
   // A single busy recipient is not an incident; store-wide caps are.

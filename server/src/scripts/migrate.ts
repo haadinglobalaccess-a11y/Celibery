@@ -24,9 +24,10 @@ import { decryptSecret, encryptSecret, needsReencryption } from '../lib/secrets'
 import { keyRing, secretContext } from '../integrations/credentials';
 import { upgradeValues } from '../integrations/credentials/definitions';
 import type { IntegrationKey, Mode } from '../integrations/credentials/definitions';
-import { IntegrationCredential, Order, Payment, ProcessedEvent, Refund, Role, WITH_SECRETS } from '../models';
+import { IntegrationCredential, Order, Payment, ProcessedEvent, Refund, Role, Settings, WITH_SECRETS } from '../models';
 import { upgradePolicyPages } from '../seed/policy-upgrade';
 import { run } from './_run';
+import type { Types } from 'mongoose';
 
 const dry = process.argv.includes('--dry-run');
 const reencrypt = process.argv.includes('--reencrypt');
@@ -68,8 +69,15 @@ run(async () => {
   }
 
   // 2. Pages -------------------------------------------------------------------------------
-  // New pages are created; untouched first drafts get the v2 texts; edited pages are never touched.
+  // New pages are created; untouched first drafts get the v2 texts, v2 drafts the v3 corrections;
+  // approved pages are never touched.
   await upgradePolicyPages({ dry, log });
+  // The return window may not be shorter than the 7-day statutory withdrawal period.
+  const shortWindow = await Settings.countDocuments({ 'commerce.returnWindowDays': { $lt: 7 } });
+  if (shortWindow) {
+    log('Settings: raise the return window to the 7-day statutory minimum');
+    if (!dry) await Settings.updateMany({ 'commerce.returnWindowDays': { $lt: 7 } }, { $set: { 'commerce.returnWindowDays': 7 } });
+  }
 
   // 3. Orders ------------------------------------------------------------------------------
   const missing = await Order.countDocuments({ refundReservedAmount: { $exists: false } });
@@ -83,7 +91,7 @@ run(async () => {
   let legacy = 0;
   for (const p of payments) {
     for (let i = 0; i < (p.refunds ?? []).length; i++) {
-      const r = p.refunds[i] as { amount?: number; providerRefundId?: string; reason?: string; by?: unknown; at?: Date; refund?: unknown };
+      const r = p.refunds[i] as { amount?: number; providerRefundId?: string; reason?: string; by?: Types.ObjectId; at?: Date; refund?: unknown };
       if (r.refund) continue;
       const key = `legacy_${p._id}_${i}`;
       if (await Refund.exists({ idempotencyKey: key })) continue;

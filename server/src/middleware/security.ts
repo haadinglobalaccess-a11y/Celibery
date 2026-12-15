@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import rateLimit, { type Options } from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator, type Options } from 'express-rate-limit';
 import { env, isTest } from '../config/env';
 import { AppError, forbidden } from '../lib/errors';
 import { MongoRateLimitStore } from '../lib/rate-limit-store';
@@ -86,8 +86,11 @@ export const limiter = (windowMs: number, limit: number, name = `w${windowMs}l${
     },
   });
 
+/** The client IP as a limiter key; IPv6 addresses are grouped by /56 so one host cannot rotate through its subnet. */
+export const ipKey = (req: Request) => ipKeyGenerator(req.ip ?? '');
+
 /** Per-account key (lower-cased email in the body), so one account cannot be hammered from many IPs. */
-const byEmail = (req: Request) => `email:${String((req.body as { email?: unknown })?.email ?? '').trim().toLowerCase().slice(0, 200) || req.ip}`;
+const byEmail = (req: Request) => `email:${String((req.body as { email?: unknown })?.email ?? '').trim().toLowerCase().slice(0, 200) || ipKey(req)}`;
 
 /**
  * Global burst limit on every API request. Deliberately per instance: a database write on every

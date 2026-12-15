@@ -14,6 +14,7 @@ import { useWishlist } from '../state/wishlist';
 import { CartPeek } from './CartPeek';
 import { storeCopy } from '../storefront/copy';
 import { CurrencySelect } from './CurrencySelect';
+import { ThemeToggle } from './ThemeToggle';
 import { Chevron, Icon, InlineArrow } from './Icon';
 import { Logo } from './Logo';
 import { Price } from './ui';
@@ -158,6 +159,7 @@ export function Header() {
               </span>
             </Link>
             <CurrencySelect />
+            <ThemeToggle />
             <button className="icon-btn" aria-label={t.nav.search} aria-expanded={searchOpen} data-testid="search-toggle" onClick={() => setSearchOpen((v) => !v)}>
               <Icon name="search" />
             </button>
@@ -288,9 +290,10 @@ export function Header() {
 function Announcement({ fallback }: { fallback: string }) {
   const { lang, p } = useI18n();
   const settings = useSettings();
-  // Until the store's settings are known (first visit: no device snapshot yet) nothing is shown, so a
-  // bar the Admin has switched off never appears and then collapses, moving the page (layout shift).
-  if (!settings) return null;
+  // Until the store's settings are known (first visit: no device snapshot yet) the bar's space is
+  // reserved. The bar is on by default, so the page no longer jumps down when it arrives (it was the
+  // largest layout shift on every page); only a bar the Admin switched off collapses afterwards.
+  if (!settings) return <div className="announce" aria-hidden="true">&nbsp;</div>;
   const a = settings.announcement;
   if (a && a.enabled === false) return null;
   const text = (a && L(a.text, lang)) || fallback;

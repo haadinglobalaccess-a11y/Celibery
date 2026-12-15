@@ -100,8 +100,10 @@ describe('catalogue', () => {
     const p = await c.get('/api/pages/privacy');
     expect(p.body.data.status).toBe('draft');
     const sm = await c.get('/sitemap.xml');
-    expect(sm.text).toContain('/ar/p/demo-power-bank-10000');
-    expect(sm.text).toContain('/en/p/demo-power-bank-10000');
+    // Sample (demo) products are not real offers: never listed for search engines.
+    expect(sm.text).not.toContain('/p/demo-power-bank-10000');
+    expect(sm.text).toContain('/ar/shop</loc>');
+    expect(sm.text).toContain('/en/shop</loc>');
   });
 
   it('validates input and returns 404s consistently', async () => {

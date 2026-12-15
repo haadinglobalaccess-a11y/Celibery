@@ -81,6 +81,8 @@ export async function policyVars(lang: Lang): Promise<Record<string, string>> {
       ? [m.card ? 'مدى وفيزا وماستركارد' : '', m.applepay ? 'Apple Pay' : '', m.stcpay ? 'STC Pay' : '', m.tabby ? 'تابي (الدفع لاحقًا على أقساط)' : '', m.cod ? 'الدفع عند الاستلام (وفق الشروط الموضحة عند إتمام الطلب)' : '']
       : [m.card ? 'mada, Visa and Mastercard' : '', m.applepay ? 'Apple Pay' : '', m.stcpay ? 'STC Pay' : '', m.tabby ? 'Tabby (pay later in instalments)' : '', m.cod ? 'Cash on delivery (conditions shown at checkout)' : ''];
   const list = methods.filter(Boolean);
+  const gatewayName: Record<string, string> = { myfatoorah: 'MyFatoorah', moyasar: 'Moyasar' };
+  const providers = [gatewayName[m.gateway] ?? '', m.tabby ? (lang === 'ar' ? 'تابي' : 'Tabby') : ''].filter(Boolean);
   const phone = String(b?.phone ?? '').trim();
   const wa = String(b?.whatsappNumber ?? '').replace(/\D/g, '');
   const returnsOn = c?.returnsEnabled !== false;
@@ -117,6 +119,8 @@ export async function policyVars(lang: Lang): Promise<Record<string, string>> {
     warrantyPeriod: period(warrantyMonths, lang),
     paymentMethods: list.length ? list.join(lang === 'ar' ? '، ' : ', ') : '',
     cashOnDelivery: m.cod ? (lang === 'ar' ? 'متاح' : 'available') : '',
+    // Never empty: the privacy policy must always name the recipient category.
+    paymentProviders: providers.length ? providers.join(lang === 'ar' ? ' و' : ' and ') : lang === 'ar' ? 'بوابات دفع مرخّصة في المملكة' : 'payment gateways licensed in Saudi Arabia',
   };
 }
 

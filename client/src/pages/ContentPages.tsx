@@ -30,7 +30,8 @@ export function PolicyPage() {
           isPartOf: { '@type': 'WebSite', name: 'CELIBERY', url: typeof window !== 'undefined' ? `${window.location.origin}/${lang}` : undefined },
         }
       : null,
-    noindex: error?.status === 404,
+    // A policy not yet approved is shown to customers but kept out of search until it is.
+    noindex: error?.status === 404 || (Boolean(data) && data?.status !== 'approved'),
   });
   if (error?.status === 404) return <NotFound />;
   if (error) return <ErrorState onRetry={reload} />;

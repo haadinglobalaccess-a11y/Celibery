@@ -214,7 +214,7 @@ export function Reports() {
             <summary><strong>How these figures are calculated</strong></summary>
             <ul className="a-muted" style={{ fontSize: 13, lineHeight: 1.7 }}>
               <li>Period: orders placed between the two dates, by Riyadh calendar day. Amounts are SAR (the currency customers are charged in) — storefront display currencies are never used here.</li>
-              <li>Paid order: money received — paid online (Moyasar / Tabby, confirmed by the gateway) or cash collected on delivery.</li>
+              <li>Paid order: money received — paid online (MyFatoorah / Moyasar / Tabby, confirmed by the gateway) or cash collected on delivery.</li>
               <li>Pending payment: open order not paid yet (online awaiting gateway confirmation, or cash on delivery not yet collected). Not counted as revenue.</li>
               <li>Collected = sum of paid orders' totals (after discounts; includes delivery, COD fee and VAT). Net revenue = collected − refunds. Average order value = collected ÷ paid orders.</li>
               <li>Refunds (full and partial) are attributed to the order's date. Cancelled orders that were never paid are excluded; a paid order cancelled later stays in collected until it is refunded.</li>

@@ -12,9 +12,9 @@ Approver for all items: **Usama M. Usman (BDM)** — Q39.
 | 2 | Brand accent colour (current `#2563EB` is a placeholder) | Q2 | Admin → Settings → Brand |
 | 3 | Full product list (~90 products: names AR/EN, models, SAR prices, specs, colours, stock) | Q14 | Admin → Products → Import CSV (template: `docs/product-import-template.csv`) or `npm run import:products` |
 | 4 | Product photos (2 per product) and lifestyle photos, shot in Saudi Arabia | Q15 | Product form → Images; Website content → Banners |
-| 5 | Hero video (see `docs/HERO-VIDEO-BRIEF.md`) | Q7 | Website content → Homepage → Hero video URL |
+| 5 | Hero video (muted, 10–15 s) | Q7 | Website content → Homepage → Hero video URL |
 | 6 | Native Saudi Arabic review of all interface and marketing copy (current Arabic is a draft) | Q12 | `client/src/i18n/strings.ts`, Admin content fields |
-| 7 | Approval of category Arabic names and per-category filters | Q13, Q18 | `docs/CATEGORY-FILTERS-FOR-APPROVAL.md`; Admin → Categories |
+| 7 | Approval of category Arabic names and per-category filters | Q13, Q18 | Admin → Categories |
 | 8 | Series names (client: "use ours for now") | Q16 | Product form → Series |
 | 9 | Brand story text (only confirmed claims) | Q32 | Website content → Homepage → Brand story |
 | 10 | Font pair approval (IBM Plex Sans Arabic + Plus Jakarta Sans proposed) | Q8 | `client/index.html`, `client/src/styles/tokens.css` |

@@ -1,7 +1,7 @@
 # Incident Response Plan
 
 **Owner:** store owner (decides). **Technical lead:** developer (acts).
-More detail: `SECURITY_INCIDENT_RESPONSE.md` and `docs/disaster-recovery/EMERGENCY_RECOVERY_INSTRUCTIONS.md`.
+More detail: `docs/disaster-recovery/EMERGENCY_RECOVERY_INSTRUCTIONS.md`.
 
 ## 1. First 15 minutes, for every incident
 1. **Do not delete anything.** Logs, orders and records are evidence.

@@ -1,3 +1,5 @@
+import type { Id } from '../../lib/id';
+import type { Types } from 'mongoose';
 import { logger } from '../../lib/logger';
 import { Notification, getSettings, templateOverride } from '../../models';
 import { integration } from '../credentials';
@@ -18,7 +20,7 @@ import { orderEmail, passwordResetEmail, staffInviteEmail, whatsappStatusText, t
 export const emailConfigured = () => integration('resend').enabled || integration('smtp').enabled;
 export const whatsappConfigured = () => integration('whatsapp').enabled;
 
-type Ctx = { template: string; order?: unknown; user?: unknown };
+type Ctx = { template: string; order?: Types.ObjectId | string; user?: Types.ObjectId | string };
 
 /** Sends one email with the given account (SMTP or Resend; administrator-selected sender and reply-to). Throws on failure. */
 export async function deliverEmail(account: EmailConfig, to: string, content: { subject: string; html: string; text: string }, opts: { fresh?: boolean } = {}) {
@@ -96,7 +98,7 @@ export async function sendWhatsAppTemplate(phone: string, lang: 'ar' | 'en', par
 }
 
 type NotifiableOrder = {
-  _id: unknown;
+  _id: Id;
   orderNumber: string;
   lang?: string | null;
   total: number;
@@ -142,11 +144,11 @@ export async function notifyOrder(order: NotifiableOrder, event: OrderEvent, lin
   }
 }
 
-export async function sendPasswordResetEmail(user: { _id: unknown; name: string; email: string; preferredLang?: string | null }, link: string) {
+export async function sendPasswordResetEmail(user: { _id: Id; name: string; email: string; preferredLang?: string | null }, link: string) {
   const lang = user.preferredLang === 'en' ? 'en' : 'ar';
   return sendEmail(user.email, passwordResetEmail(lang, user.name, link, await templateOverride('auth.password_reset')), { template: 'auth.password_reset', user: user._id });
 }
 
-export async function sendStaffInviteEmail(user: { _id: unknown; name: string; email: string }, link: string) {
+export async function sendStaffInviteEmail(user: { _id: Id; name: string; email: string }, link: string) {
   return sendEmail(user.email, staffInviteEmail('en', user.name, link, await templateOverride('staff.invite')), { template: 'staff.invite', user: user._id });
 }

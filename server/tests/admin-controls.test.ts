@@ -190,7 +190,9 @@ describe('robots.txt follows Admin → Settings → SEO', () => {
     expect(allowed.status).toBe(200);
     expect(allowed.headers['content-type']).toMatch(/text\/plain/);
     expect(allowed.text).toMatch(/User-agent: GPTBot\nAllow: \//);
-    expect(allowed.text).toContain('Disallow: /admin');
+    // Pages are never blocked (their noindex must stay visible); only signed-in API areas are.
+    expect(allowed.text).toContain('Disallow: /api/admin/');
+    expect(allowed.text).not.toMatch(/Disallow: \/api\/\n/);
     expect(allowed.text).toMatch(/Sitemap: https?:\/\/[^\s]+\/sitemap\.xml/);
 
     expect((await admin.put('/api/admin/settings').send({ seo: { allowAiCrawlers: false } })).status).toBe(200);

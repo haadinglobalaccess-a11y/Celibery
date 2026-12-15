@@ -37,7 +37,7 @@ export type MoneyOpOptions = {
 };
 
 export interface PaymentProvider {
-  readonly name: 'sandbox' | 'moyasar' | 'tabby';
+  readonly name: 'sandbox' | 'moyasar' | 'tabby' | 'myfatoorah';
   isConfigured(): boolean;
   initiate(input: InitiateInput): Promise<InitiateResult>;
   /** Fetches the authoritative status from the gateway (never trust the browser). */
@@ -52,5 +52,5 @@ export interface PaymentProvider {
   /** Total refunded so far according to the gateway (halalas) — used to reconcile uncertain refunds. */
   fetchRefundedTotal?(providerRef: string): Promise<number>;
   /** Tests merchant credentials (values of the integration's fields) without moving money. */
-  verifyCredentials(values: Record<string, string>): Promise<CredentialCheck>;
+  verifyCredentials(values: Record<string, string>, mode?: 'test' | 'live'): Promise<CredentialCheck>;
 }

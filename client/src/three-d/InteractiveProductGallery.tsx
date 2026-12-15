@@ -140,7 +140,7 @@ export function InteractiveProductGallery({ items, name, category, stageRef }: {
           {cur?.kind === 'video' ? (
             <VideoSlide video={cur.video} title={label(cur)} playing={playing === idx} onPlay={() => setPlaying(idx)} />
           ) : (
-            <ProductImage src={cur?.image.url} image={cur?.image} sizes="(max-width: 899px) 100vw, 50vw" alt={label(cur)} category={category} eager />
+            <ProductImage src={cur?.image.url} image={cur?.image} sizes="(max-width: 899px) 100vw, 50vw" alt={label(cur)} category={category} eager priority />
           )}
         </div>
         {isVideo ? null : <span className="tilt__glare" aria-hidden="true" />}

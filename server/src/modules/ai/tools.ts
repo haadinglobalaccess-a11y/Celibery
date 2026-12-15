@@ -14,6 +14,7 @@
  *    change, the staff member confirms it on a card, and only then `execute` runs (again with a
  *    permission check, existing business rules and an audit-log entry).
  */
+import type { Id } from '../../lib/id';
 import { z } from 'zod';
 import type { Request } from 'express';
 import { audit } from '../../lib/audit';
@@ -511,7 +512,7 @@ const topProductsStock: ReadTool<z.infer<typeof topStockSchema>> = {
   anyOf: ['reports:read', 'orders:read'],
   async run(a, ctx) {
     const r = period(a);
-    const top = await Order.aggregate<{ _id: unknown; sku: string; name: Loc; units: number; revenue: number }>([
+    const top = await Order.aggregate<{ _id: Id; sku: string; name: Loc; units: number; revenue: number }>([
       { $match: { createdAt: { $gte: r.from, $lte: r.to }, paymentStatus: { $in: [...PAID] } } },
       { $unwind: '$items' },
       { $group: { _id: '$items.product', sku: { $first: '$items.sku' }, name: { $first: '$items.name' }, units: { $sum: '$items.quantity' }, revenue: { $sum: { $subtract: ['$items.lineTotal', { $ifNull: ['$items.discount', 0] }] } } } },
@@ -854,7 +855,7 @@ const setDiscountActive: WriteTool<z.infer<typeof discountActiveSchema>> = {
     return { summary: `${a.active ? 'Activate' : 'Deactivate'} discount code ${a.code}`, args: { id: String(d._id), code: a.code, active: a.active } };
   },
   async execute(a, ctx) {
-    await Discount.updateOne({ _id: a.id }, { $set: { active: Boolean(a.active) } });
+    await Discount.updateOne({ _id: String(a.id) }, { $set: { active: Boolean(a.active) } });
     await audit(ctx.req, 'update', 'discount', a.id, `${String(a.code)} active → ${String(a.active)}${viaAi}`);
     return { message: `${String(a.code)} is now ${a.active ? 'active' : 'inactive'}.` };
   },

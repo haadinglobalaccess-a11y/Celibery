@@ -1,3 +1,4 @@
+import type { Id } from '../../lib/id';
 import { csvToObjects, toCsv } from '../../lib/csv';
 import { Category, InventoryMovement, Product } from '../../models';
 import { slugify } from '../../lib/slug';
@@ -56,9 +57,9 @@ export function rowToProduct(r: Record<string, string>, categoryId: string | und
 }
 
 type Loc = { ar?: string | null; en?: string | null } | null | undefined;
-type ExistingImage = { url: string; alt?: Loc; mediaId?: unknown; variants?: { width: number; url: string }[] | null; width?: number | null; height?: number | null };
+type ExistingImage = { url: string; alt?: Loc; mediaId?: Id; variants?: { width: number; url: string }[] | null; width?: number | null; height?: number | null };
 type ExistingProduct = {
-  _id: unknown;
+  _id: Id;
   stock: number;
   name?: Loc;
   shortDescription?: Loc;

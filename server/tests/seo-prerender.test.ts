@@ -130,7 +130,9 @@ describe('server-rendered pages for crawlers', () => {
     const c = await bot('/en/c/power-banks');
     expect(c.status).toBe(200);
     expect(c.text).toContain('<h1>Power Banks</h1>');
-    expect(c.text).toContain('<title>Power Banks in Saudi Arabia – Shop Online | CELIBERY</title>');
+    expect(c.text).toContain('<title>Power Banks &amp; Portable Chargers in Saudi Arabia | CELIBERY</title>');
+    // The description comes from the category's real products (capacity, wattage, lowest price).
+    expect(c.text).toMatch(/<meta name="description" content="Shop CELIBERY power banks \(portable chargers\) in Saudi Arabia: [^"]*mAh[^"]*From SAR \d+\.\d\d including VAT\.">/);
     const ld = ldOf(c.text)!;
     const page = ld['@graph'].find((x) => x['@type'] === 'CollectionPage') as { mainEntity: { itemListElement: { url: string }[] } };
     expect(page.mainEntity.itemListElement.some((x) => x.url.endsWith(`/en/p/${slug}`))).toBe(true);
@@ -181,6 +183,13 @@ describe('sitemap and AI catalogue', () => {
     expect(r.text).toContain('hreflang="x-default"');
     expect(r.text).toMatch(/<loc>https?:\/\/[^<]+\/en\/about<\/loc>/);
     expect(r.text).toContain('<image:loc>https://res.cloudinary.com/x/image/upload/a.jpg</image:loc>');
+    expect(r.text).not.toContain('<image:title>'); // deprecated by Google
+    expect(r.text).not.toContain('/p/demo-'); // sample products are not real offers
+    expect(r.text).not.toContain('/collection/bundles<'); // /bundles is the indexed address
+    expect(r.text).not.toMatch(/\/(cart|checkout|account|login|search)</);
+    const locs = [...r.text.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    expect(new Set(locs).size).toBe(locs.length); // no duplicates
+    expect((await request(app).get('/sitemap-1.xml')).status).toBe(404); // one file is enough here
   });
 
   it('llms-full.txt lists real products with price, link and specs; llms.txt points to it', async () => {
@@ -209,5 +218,34 @@ describe('SEO copy', () => {
     }
     expect(seoCopy.productTitle('en', 'Cable 1m')).toBe('Cable 1m – Price in Saudi Arabia');
     expect(seoCopy.productTitle('en', 'A very long product name that already says everything')).toBe('A very long product name that already says everything');
+  });
+});
+
+describe('indexing rules', () => {
+  it('sample products and the duplicate bundles list are viewable but noindex', async () => {
+    for (const p of ['/en/p/demo-power-bank-10000', '/en/collection/bundles']) {
+      const r = await bot(p);
+      expect(r.status, p).toBe(200);
+      expect(r.text, p).toContain('<meta name="robots" content="noindex, follow">');
+      expect(r.text, p).not.toContain('rel="canonical"');
+    }
+  });
+
+  it('paginated listings are self-canonical; other parameters fold into the listing', async () => {
+    const p2 = await bot('/en/shop?page=2&sort=price_asc');
+    expect(p2.text).toMatch(/<link rel="canonical" href="[^"]+\/en\/shop\?page=2">/);
+    expect(p2.text).toMatch(/hreflang="ar-SA" href="[^"]+\/ar\/shop\?page=2"/);
+    const sorted = await bot('/en/c/power-banks?sort=price_asc&minPrice=1');
+    expect(sorted.text).toMatch(/<link rel="canonical" href="[^"]+\/en\/c\/power-banks">/);
+    const product = await bot(`/en/p/demo-power-bank-10000?page=3`);
+    expect(product.text).not.toContain('?page=3"');
+  });
+
+  it('one address per page: trailing slashes redirect; API and admin are never indexed', async () => {
+    const r = await request(app).get('/en/shop/?page=2').redirects(0);
+    expect(r.status).toBe(301);
+    expect(r.headers.location).toBe('/en/shop?page=2');
+    expect((await request(app).get('/ar/').redirects(0)).headers.location).toBe('/ar');
+    expect((await request(app).get('/api/categories')).headers['x-robots-tag']).toBe('noindex, nofollow');
   });
 });

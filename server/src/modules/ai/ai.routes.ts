@@ -16,7 +16,7 @@ import { z } from 'zod';
 import { audit } from '../../lib/audit';
 import { escapeRegex, ah, ok } from '../../lib/http';
 import { requireAnyPermission, requirePermission, requireRecentAuth, requireRecentAuthForWrites } from '../../middleware/auth';
-import { limiter } from '../../middleware/security';
+import { ipKey, limiter } from '../../middleware/security';
 import { q, validate } from '../../middleware/validate';
 import { AiConfig, AiConversation, AiPendingAction, AiUsage } from '../../models';
 import { notFound } from '../../lib/errors';
@@ -30,7 +30,7 @@ const objectId = z.string().regex(/^[a-f0-9]{24}$/i);
 const idParam = z.object({ id: objectId });
 const useAi = requireAnyPermission('reports:read', 'orders:read', 'products:read');
 /** Per staff member (not per IP): each chat turn can call the provider several times. */
-const chatLimiter = limiter(60_000, 20, 'ai-chat', { keyGenerator: (req) => `user:${req.user?.id ?? req.ip}` });
+const chatLimiter = limiter(60_000, 20, 'ai-chat', { keyGenerator: (req) => `user:${req.user?.id ?? ipKey(req)}` });
 
 // ---- Status (who may use it, is it ready) -------------------------------------------------------
 
@@ -263,7 +263,7 @@ configRoutes.put(
 const providerParam = z.object({ provider: z.string().refine(isAiProvider, 'Unsupported AI provider') });
 const nullableField = (max: number) => z.string().trim().max(max).nullable().optional();
 const providerInput = z.object({ apiKey: nullableField(1000), model: nullableField(120), baseUrl: nullableField(300) }).strict();
-const providerTestLimiter = limiter(10 * 60_000, 30, 'ai-provider-test', { keyGenerator: (req) => `user:${req.user?.id ?? req.ip}` });
+const providerTestLimiter = limiter(10 * 60_000, 30, 'ai-provider-test', { keyGenerator: (req) => `user:${req.user?.id ?? ipKey(req)}` });
 const actorOf = (req: Request) => `${req.user!.name} <${req.user!.email}>`;
 
 configRoutes.get('/providers', ah(async (_req, res) => ok(res, await listProviders())));

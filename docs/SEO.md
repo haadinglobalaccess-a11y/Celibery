@@ -44,7 +44,7 @@ to `client/src/lib/seoCopy.ts` (a test fails if they differ; edit one, copy it t
 |---|---|---|---|
 | Home | `CELIBERY Saudi Arabia – Chargers, Power Banks, Cables & Audio` (no suffix) | Store summary with SAR/VAT |
 | Shop | `All Products – Chargers, Power Banks, Cables & Audio` | Category list, SAR incl. VAT |
-| Category | `<Name> in Saudi Arabia – Shop Online` | Category description, else template with product count |
+| Category | Keyword title per seeded category (e.g. `Power Banks & Portable Chargers in Saudi Arabia`, see `docs/seo/SAUDI-KEYWORD-MAPPING.md`), else `<Name> in Saudi Arabia – Shop Online` | Category description, else built from its real products (capacity range, top wattage, connectors, lowest price) |
 | Product | `<Name> – Price in Saudi Arabia` (names over 32 characters stand alone) | Short description + price incl. VAT + stock when it fits |
 | Collection / campaign | Its title | Its description, else template with product count |
 
@@ -55,8 +55,23 @@ Pages without their own image share `/brand/celibery-logo-480.png` in link previ
 
 - `/sitemap.xml`: every public page in Arabic and English with `hreflang` alternates and
   `x-default`, product images (image sitemap), collections, campaigns and policy pages.
-- `/robots.txt`: public pages allowed, private paths blocked; AI crawlers follow
-  Admin → Settings → SEO → "Allow AI crawlers".
+- `/robots.txt`: no page is blocked (private pages carry `noindex`, which crawlers must be able to
+  read); the public read API stays crawlable because Google renders the app with it; only
+  `/api/admin/`, `/api/me/`, `/api/auth/` are disallowed. AI crawlers follow
+  Admin → Settings → SEO → "Allow AI crawlers". API and admin responses send `X-Robots-Tag: noindex`.
+- `/sitemap.xml`: becomes a sitemap index with `/sitemap-N.xml` parts above 20,000 pages. Sample
+  (demo) products, empty categories/collections and `/collection/bundles` (= `/bundles`) are left out
+  and are `noindex`.
+- Status codes and addresses (`server/src/modules/seo/route-status.ts`): people get the app page
+  with an honest status — 404 (+ `noindex`) for unknown addresses and for products, categories,
+  articles, policies, collections and campaigns that do not exist or are off sale; customer pages
+  (cart, checkout, account, login…) are 200 with `X-Robots-Tag: noindex`. Trailing slashes and
+  capitals in public paths fold into the canonical path in one 301 (`/EN/Shop/` → `/en/shop`).
+  Once the domain is live, `CANONICAL_HOST_REDIRECT=true` moves pages on any other host (www twin,
+  temporary domain) to `PUBLIC_SITE_URL`. Tests: `server/tests/seo-routing.test.ts`.
+- Quality gate: `server/tests/seo-quality.test.ts` crawls every sitemap URL as Googlebot and fails on
+  missing/duplicate titles or descriptions, wrong canonical, noindex, H1 count, missing alt text,
+  dangling JSON-LD references and internal links that 404.
 - `/llms.txt`: short store summary for AI assistants.
 - `/llms-full.txt`: the full catalogue (names in English and Arabic, link, price incl. VAT,
   availability, SKU/model, specifications) so AI assistants answer with correct, current facts.

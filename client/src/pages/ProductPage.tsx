@@ -75,7 +75,7 @@ export default function ProductPage() {
             : {}),
         }
       : null;
-  useSeo(L(data?.seo?.title, lang) || (name ? seoCopy.productTitle(lang, name) : ''), seoDescription, { type: 'product', image: data?.images?.[0]?.url, jsonLd, noindex: error?.status === 404 });
+  useSeo(L(data?.seo?.title, lang) || (name ? seoCopy.productTitle(lang, name) : ''), seoDescription, { type: 'product', image: data?.images?.[0]?.url, jsonLd, noindex: error?.status === 404 || data?.dataSource === 'demo' });
 
   if (error?.status === 404) return <NotFound />;
   if (error) return <ErrorState onRetry={reload} />;

@@ -29,7 +29,7 @@ Refunds need the "Issue refunds" permission (Super Administrator / Administrator
 Every image or video field offers **Upload** (from your computer), **Library** (reuse a file) and a URL box.
 
 - Images: JPEG, PNG, WebP, AVIF, GIF up to 10 MB (server setting). Smaller WebP copies are made automatically so phones download less. SVG logos: use a URL.
-- Videos: MP4 or WebM up to 100 MB, or a YouTube / Vimeo link. Ordinary web pages are not accepted as videos. Keep hero videos muted, 10–15 s (`docs/HERO-VIDEO-BRIEF.md`) and add a poster image — it shows while loading and to visitors who prefer reduced motion.
+- Videos: MP4 or WebM up to 100 MB, or a YouTube / Vimeo link. Ordinary web pages are not accepted as videos. Keep hero videos muted, 10–15 s and add a poster image — it shows while loading and to visitors who prefer reduced motion.
 - Links must start with `https://`.
 - Files are checked by their real content; a renamed file is refused.
 - **Product photos** (Products → edit → Images): add several at once, drag or use the arrows to reorder, "Make main" sets the first photo, Replace / Alt text / Remove per photo. Two photos per product on a plain background are recommended (Q15).

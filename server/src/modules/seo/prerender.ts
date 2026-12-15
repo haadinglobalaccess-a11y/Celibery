@@ -4,13 +4,13 @@ import type { NextFunction, Request, Response } from 'express';
 import { env } from '../../config/env';
 import { databaseReady } from '../../db/connect';
 import { logger } from '../../lib/logger';
-import { Category, Page, Product, getSettings } from '../../models';
+import { Page, Product, getSettings } from '../../models';
 import { getPublishedPost, listPublishedPosts } from '../blog/blog.service';
 import * as catalog from '../catalog/catalog.service';
 import { publicFaqPage } from '../faq/faq.service';
 import { policyVars, renderPolicyText } from '../catalog/policy-vars';
 import { isBot } from './bots';
-import { TITLE_SUFFIX, clipText, sarText, seoCopy } from './copy';
+import { TITLE_SUFFIX, categoryFacts, clipText, sarText, seoCopy } from './copy';
 
 /**
  * Server-rendered pages for crawlers (SEO, AEO, GEO).
@@ -387,7 +387,7 @@ async function shopPage(c: Ctx): Promise<Built> {
     title: seoCopy.shopTitle(lang),
     description: clip(desc),
     h1: t.shop,
-    body: `<p>${esc(desc)}</p><nav aria-label="${esc(t.categories)}"><ul>${c.categories.map((x) => `<li><a href="${base}/${lang}/c/${esc(x.slug)}">${esc(L(x.name as Loc, lang))}</a></li>`).join('')}</ul></nav>${productList(items, lang, base)}`,
+    body: `<nav aria-label="${esc(t.categories)}"><ul>${c.categories.map((x) => `<li><a href="${base}/${lang}/c/${esc(x.slug)}">${esc(L(x.name as Loc, lang))}</a></li>`).join('')}</ul></nav>${productList(items, lang, base)}`,
     crumbs: [{ name: t.shop, path: '/shop' }],
     ld: [{ '@type': 'CollectionPage', name: t.shop, url: `${base}/${lang}/shop`, mainEntity: itemListLd(items, lang, base, t.shop) }],
   };
@@ -396,20 +396,26 @@ async function shopPage(c: Ctx): Promise<Built> {
 async function categoryPage(c: Ctx, slug: string): Promise<Built | null> {
   const { lang, base } = c;
   const t = T[lang];
-  const cat = await Category.findOne({ slug, active: true }).lean();
-  if (!cat) return null;
+  // Same data as the storefront's category header and filters (cached), so the description matches.
+  const found = await catalog.getCategory(slug).catch(() => null);
+  if (!found) return null;
+  const cat = found.category;
   const items = await activeProducts({ category: cat._id });
   const name = L(cat.name as Loc, lang);
   const own = L((cat as { description?: Loc }).description, lang);
-  const desc = own || seoCopy.categoryDescription(lang, name, items.length);
+  const desc = own || seoCopy.categoryDescription(lang, name, categoryFacts(found.facets as Parameters<typeof categoryFacts>[0]), slug);
   const seo = (cat as { seo?: { title?: Loc; description?: Loc } }).seo;
   const others = c.categories.filter((x) => x.slug !== slug);
   return {
     status: 200,
-    title: L(seo?.title, lang) || seoCopy.categoryTitle(lang, name),
-    description: clip(L(seo?.description, lang) || (own ? own : desc)),
+    title: L(seo?.title, lang) || seoCopy.categoryTitle(lang, name, slug),
+    description: clip(L(seo?.description, lang) || desc),
     h1: name,
-    body: `${paras(desc)}${productList(items, lang, base)}${others.length ? `<nav aria-label="${esc(t.categories)}"><h2>${esc(t.categories)}</h2><ul>${others.map((x) => `<li><a href="${base}/${lang}/c/${esc(x.slug)}">${esc(L(x.name as Loc, lang))}</a></li>`).join('')}</ul></nav>` : ''}`,
+    // An empty category is a thin page: crawlable (links still followed) but kept out of the index.
+    noindex: items.length === 0,
+    // Only the category's own text is page content (the storefront shows it too); the automatic
+    // summary is used for the meta description alone.
+    body: `${paras(own)}${productList(items, lang, base)}${others.length ? `<nav aria-label="${esc(t.categories)}"><h2>${esc(t.categories)}</h2><ul>${others.map((x) => `<li><a href="${base}/${lang}/c/${esc(x.slug)}">${esc(L(x.name as Loc, lang))}</a></li>`).join('')}</ul></nav>` : ''}`,
     image: (cat as { image?: { url?: string } }).image?.url || items[0]?.images?.[0]?.url,
     crumbs: [
       { name: t.shop, path: '/shop' },
@@ -454,11 +460,13 @@ async function productPage(c: Ctx, slug: string): Promise<Built | null> {
   const desc = L(p.seo?.description, lang) || seoCopy.productDescription(lang, { name, text: short || long, price: p.price, inStock: Boolean(p.available) });
   const cat = p.category && typeof p.category === 'object' ? p.category : null;
   const specs = (p.specs ?? []).filter((s) => L(s.label, lang) && L(s.value, lang));
-  const images = (p.images ?? []).map((i) => i.url).filter(Boolean);
+  const gallery = (p.images ?? []).filter((i) => i.url);
+  const images = gallery.map((i) => i.url);
   const url = `${base}/${lang}/p/${slug}`;
   const related = (p.related ?? []) as ListProduct[];
   const body = [
-    images.length ? images.slice(0, 8).map((src, i) => `<img src="${esc(src)}" alt="${esc(i === 0 ? name : `${name} ${i + 1}`)}" width="1200" height="1200">`).join('') : '',
+    // Alt text: the admin's own description of the photo, else the product name (numbered after the first).
+    gallery.length ? gallery.slice(0, 8).map((im, i) => `<img src="${esc(im.url)}" alt="${esc(L(im.alt, lang) || (i === 0 ? name : `${name} ${i + 1}`))}" width="1200" height="1200">`).join('') : '',
     `<p><strong>${esc(price)}</strong> — ${esc(t.priceVat)}. ${esc(p.available ? t.inStock : t.outOfStock)}.</p>`,
     p.sku ? `<p>SKU: ${esc(p.sku)}${p.model ? ` · ${lang === 'ar' ? 'الموديل' : 'Model'}: ${esc(p.model)}` : ''}</p>` : '',
     short ? `<p>${esc(short)}</p>` : '',
@@ -510,6 +518,8 @@ async function productPage(c: Ctx, slug: string): Promise<Built | null> {
     title: L(p.seo?.title, lang) || seoCopy.productTitle(lang, name),
     description: clip(desc),
     h1: name,
+    // Sample (demo) products are not real offers: viewable, never indexed.
+    noindex: p.dataSource === 'demo',
     body,
     image: images[0],
     ogType: 'product',
@@ -540,13 +550,23 @@ async function bundlesPage(c: Ctx): Promise<Built> {
   };
 }
 
-async function faqPage(c: Ctx): Promise<Built | null> {
+async function faqPage(c: Ctx): Promise<Built> {
   const { lang } = c;
   const t = T[lang];
   const faq = await publicFaqPage().catch(() => null);
   const items = (faq?.items ?? []).filter((f) => L(f.question, lang) && L(f.answer, lang));
-  if (!items.length) return null;
   const title = L(faq?.settings?.title as Loc, lang) || t.faqTitle;
+  // Linked from every footer: before anything is published it is a real (noindex) page, not a 404.
+  if (!items.length) {
+    return {
+      status: 200,
+      title,
+      description: '',
+      h1: title,
+      noindex: true,
+      body: `<ul><li><a href="${c.base}/${lang}/support">${esc(t.support)}</a></li><li><a href="${c.base}/${lang}/contact">${esc(t.contact)}</a></li></ul>`,
+    };
+  }
   const sub = L(faq?.settings?.subtitle as Loc, lang);
   return {
     status: 200,
@@ -561,13 +581,15 @@ async function faqPage(c: Ctx): Promise<Built | null> {
 
 async function contentPage(c: Ctx, slug: string): Promise<Built | null> {
   const { lang } = c;
-  const page = await Page.findOne({ slug, status: 'approved' }).lean();
+  // Same rule as the app: every saved policy is shown; one not yet approved is noindex (and not in the sitemap).
+  const page = await Page.findOne({ slug }).lean();
   if (!page) return null;
+  const approved = (page as { status?: string }).status === 'approved';
   const title = L(page.title as Loc, lang) || slug;
   const text = renderPolicyText(L((page as { body?: Loc }).body, lang), await policyVars(lang));
   const modified = (page as { updatedAt?: Date }).updatedAt;
   const summary = plain(text.split(/\n\s*\n/)[0] ?? '');
-  return { status: 200, title, description: clip(summary || text || title), h1: title, body: policyHtml(text, c.base), crumbs: [{ name: title, path: `/page/${slug}` }], ld: [{ '@type': 'WebPage', name: title, ...(modified ? { dateModified: new Date(modified).toISOString() } : {}) }] };
+  return { status: 200, noindex: !approved, title, description: clip(summary || text || title), h1: title, body: policyHtml(text, c.base), crumbs: [{ name: title, path: `/page/${slug}` }], ld: [{ '@type': 'WebPage', name: title, ...(modified ? { dateModified: new Date(modified).toISOString() } : {}) }] };
 }
 
 async function campaignPage(c: Ctx, slug: string): Promise<Built | null> {
@@ -607,6 +629,8 @@ async function collectionPage(c: Ctx, slug: string): Promise<Built | null> {
   return {
     status: 200,
     title,
+    // /collection/bundles shows the same list as /bundles (the indexed address); empty lists are thin.
+    noindex: slug === 'bundles' || items.length === 0,
     description: clip(text || seoCopy.collectionDescription(lang, title, items.length)),
     h1: title,
     body: `${paras(text)}${productList(items, lang, base)}`,
@@ -789,8 +813,16 @@ const breadcrumbLd = (crumbs: Crumb[], lang: Lang, base: string) => ({
 
 const ldScript = (data: unknown, id: string) => `<script type="application/ld+json" id="${id}" data-ssr="1">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
 
-export function renderHtml(template: string, page: Built, opts: { lang: Lang; rest: string; base: string; header: string; footer: string }) {
-  const { lang, rest, base } = opts;
+/** Listing pages whose ?page=N is its own page (self-canonical); every other parameter is dropped. */
+export const LISTING_PATH = /^\/(shop|bundles|c\/[^/]+|collection\/[^/]+|campaign\/[^/]+)$/;
+export function pageQuery(rest: string, page: unknown): string {
+  const n = typeof page === 'string' && /^\d{1,4}$/.test(page) ? Number(page) : 1;
+  return n > 1 && LISTING_PATH.test(rest) ? `?page=${n}` : '';
+}
+
+export function renderHtml(template: string, page: Built, opts: { lang: Lang; rest: string; base: string; header: string; footer: string; query?: string }) {
+  const { lang, base } = opts;
+  const rest = `${opts.rest}${opts.query ?? ''}`;
   const url = `${base}/${lang}${rest}`;
   const fullTitle = page.title ? (page.fullTitle ? page.title : `${page.title}${TITLE_SUFFIX}`) : 'CELIBERY International';
   // Pages without their own picture share the logo, so links never preview as a blank card.
@@ -882,7 +914,7 @@ export function prerender(clientDir?: string) {
         catalog.listCategories(),
       ]);
       const { header, footer } = chrome({ lang, base, categories }, pages as unknown as { slug: string; title: Loc }[], rest);
-      const html = renderHtml(template, page, { lang, rest, base, header, footer });
+      const html = renderHtml(template, page, { lang, rest, base, header, footer, query: pageQuery(rest, req.query.page) });
       res.status(page.status);
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Cache-Control', page.status === 200 ? 'public, max-age=0, s-maxage=600, stale-while-revalidate=86400' : 'public, max-age=0, s-maxage=60');

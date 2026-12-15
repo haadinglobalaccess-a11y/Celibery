@@ -87,7 +87,7 @@ Browsers upload straight to the bucket with 15-minute pre-signed URLs; the serve
 
 - CSP comes from `server/src/lib/csp.ts`: the API sends it as a header, the Vite build writes it into `index.html`, and `vercel.json` adds `frame-ancestors`, HSTS, nosniff, Referrer-Policy and Permissions-Policy. After deploying, open every page with the browser console open and look for CSP violations; `CSP_CONNECT_SRC` / `CSP_REPORT_URI` extend it.
 - Vercel Cron (needs `CRON_SECRET`): `/api/cron/release-reservations` (15 min) and `/api/cron/maintenance` (30 min: reconciles refunds whose gateway outcome was uncertain, removes abandoned uploads).
-- After each deploy of this upgrade: `npm run migrate` (safe, idempotent — see `docs/UPGRADE-REPORT-2026-11-03.md` §5).
+- After each deploy of this upgrade: `npm run migrate` (safe, idempotent).
 
 ## 4d. Data residency (Q33)
 
@@ -180,17 +180,17 @@ restore into a separate cluster before launch; media in S3 should use bucket ver
   temporary outages), temperature, max tokens and timeout in Settings → AI.
 - `LLM_ALLOW_LOCAL_ENDPOINTS=1` (development only, ignored in production) allows `http://localhost`
   for a local OpenAI-compatible model server.
-- Details: `production-audit/21_MULTI_LLM_PROVIDERS.md`.
+- Details: `docs/ai/21_MULTI_LLM_PROVIDERS.md`.
 
 ## AI Store Manager
 
 - Uses the providers above; it is switched on in Settings → AI.
 - The assistant is **off** after deployment until a Super Administrator enables it.
-- Details, security model and tests: `production-audit/19_AI_STORE_MANAGER.md`.
+- Details, security model and tests: `docs/ai/19_AI_STORE_MANAGER.md`.
 
 ## Customer Support AI (storefront chat)
 
 - No environment variables of its own; it uses the same encrypted Gemini / OpenAI keys with its own
   provider/model choice (Settings → AI → Customer Support assistant).
 - **Off** after deployment. Switch it on in **Admin → Customer Support → Chatbot settings**.
-- Details, security model and tests: `production-audit/20_CUSTOMER_SUPPORT_AI.md`.
+- Details, security model and tests: `docs/ai/20_CUSTOMER_SUPPORT_AI.md`.

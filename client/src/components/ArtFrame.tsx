@@ -12,6 +12,7 @@ export function ProductImage({
   alt,
   category,
   eager = false,
+  priority = false,
   image,
   sizes,
   onLoad,
@@ -20,6 +21,8 @@ export function ProductImage({
   alt: string;
   category?: string;
   eager?: boolean;
+  /** The page's main (LCP) image: load it first. Use on one image per page. */
+  priority?: boolean;
   image?: Image | null;
   sizes?: string;
   onLoad?: (img: HTMLImageElement) => void;
@@ -34,8 +37,9 @@ export function ProductImage({
       srcSet={srcSet}
       sizes={srcSet ? (sizes ?? '(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 25vw') : undefined}
       alt={alt}
-      loading={eager ? 'eager' : 'lazy'}
+      loading={eager || priority ? 'eager' : 'lazy'}
       decoding="async"
+      {...(priority ? { fetchpriority: 'high' } : {})}
       // Real intrinsic size when the upload recorded it, so the browser reserves the right box.
       width={image?.width || 500}
       height={image?.height || 500}

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Page, PageRevision, Settings } from '../src/models';
 import { renderPolicyText } from '../src/modules/catalog/policy-vars';
 import { policyHtml } from '../src/modules/seo/prerender';
-import { LEGACY_DRAFT_NOTES, POLICY_PAGES } from '../src/seed/policies';
+import { applyPolicyPatches, LEGACY_DRAFT_NOTES, POLICY_PAGES, POLICY_V3_PATCHES } from '../src/seed/policies';
 import { upgradePolicyPages } from '../src/seed/policy-upgrade';
 import { app, useDatabase } from './helpers';
 
@@ -25,7 +25,7 @@ describe('placeholders', () => {
   });
 
   it('every shipped policy uses only known placeholders and no [brackets]', () => {
-    const known = new Set(['storeName', 'legalName', 'address', 'crNumber', 'vatNumber', 'email', 'phone', 'whatsapp', 'supportHours', 'website', 'courier', 'deliveryEstimate', 'deliveryCost', 'vatRate', 'returnWindowDays', 'returnWindow', 'warrantyPeriod', 'paymentMethods', 'cashOnDelivery']);
+    const known = new Set(['storeName', 'legalName', 'address', 'crNumber', 'vatNumber', 'email', 'phone', 'whatsapp', 'supportHours', 'website', 'courier', 'deliveryEstimate', 'deliveryCost', 'vatRate', 'returnWindowDays', 'returnWindow', 'warrantyPeriod', 'paymentMethods', 'cashOnDelivery', 'paymentProviders']);
     for (const p of POLICY_PAGES) {
       for (const text of [p.body.ar, p.body.en]) {
         for (const m of text.matchAll(/\{\{\s*(\w+)\s*\}\}/g)) expect(known, `${p.slug}: {{${m[1]}}}`).toContain(m[1]);
@@ -110,5 +110,62 @@ describe('migration', () => {
     expect((await Page.findOne({ slug: 'warranty' }).lean())!.body!.en).toBe('Text written by the admin');
 
     expect((await upgradePolicyPages()).upgraded).toEqual([]); // idempotent
+  });
+});
+
+describe('policy text v3 (Saudi market)', () => {
+  it('names the payment providers, the 7-day statutory right and the Ministry of Commerce complaint route', async () => {
+    const privacy = (await get('privacy')).body.data.body;
+    expect(privacy.en).not.toContain('Moyasar and Tabby');
+    expect(privacy.en).toMatch(/Licensed payment providers \([^)]+\), to process payments/);
+    expect(privacy.en).not.toContain('{{');
+    const returns = (await get('returns')).body.data.body;
+    expect(returns.en).toContain('never shorter than the 7 days from receipt');
+    expect(returns.ar).toContain('نظام التجارة الإلكترونية');
+    const terms = (await get('terms')).body.data.body;
+    expect(terms.en).toContain('## Complaints');
+    expect(terms.en).toContain('1900');
+    expect(terms.ar).toContain('## الشكاوى');
+  });
+
+  it('patches are idempotent and leave other admin edits alone', () => {
+    const p = POLICY_V3_PATCHES.find((x) => x.slug === 'terms' && x.lang === 'en')!;
+    const edited = `Admin intro.\n\n${p.find}Saudi law.`;
+    const once = applyPolicyPatches('terms', { ar: '', en: edited })!;
+    expect(once.en.startsWith('Admin intro.')).toBe(true);
+    expect(once.en).toContain('## Complaints');
+    expect(applyPolicyPatches('terms', once)).toBeNull();
+    expect(applyPolicyPatches('terms', { ar: '', en: 'Fully rewritten by staff.' })).toBeNull();
+  });
+
+  it('the migration applies v3 to a v2 draft (history kept) but never to an approved page', async () => {
+    const v2 = (slug: string) => {
+      const body = { ...POLICY_PAGES.find((x) => x.slug === slug)!.body };
+      for (const p of POLICY_V3_PATCHES) if (p.slug === slug) body[p.lang] = body[p.lang].replace(p.replace, p.find);
+      return body;
+    };
+    await Page.updateOne({ slug: 'terms' }, { $set: { body: v2('terms'), status: 'draft' } });
+    await Page.updateOne({ slug: 'privacy' }, { $set: { body: v2('privacy'), status: 'approved' } });
+    const r = await upgradePolicyPages();
+    expect(r.patched).toContain('terms');
+    expect(r.approvedNeedsUpdate).toContain('privacy');
+    expect((await Page.findOne({ slug: 'terms' }).lean())!.body!.en).toContain('## Complaints');
+    expect((await Page.findOne({ slug: 'privacy' }).lean())!.body!.en).toContain('Moyasar and Tabby');
+    expect(await PageRevision.countDocuments({ slug: 'terms', reason: /v3/ })).toBe(1);
+    await Page.updateOne({ slug: 'privacy' }, { $set: { body: POLICY_PAGES.find((x) => x.slug === 'privacy')!.body, status: 'draft' } });
+  });
+});
+
+describe('product trust badges', () => {
+  it('state the enforced return window and warranty, and hide when switched off', async () => {
+    const { truthfulTrust } = await import('../src/modules/catalog/catalog.service');
+    const { DEFAULT_PRODUCT_TRUST } = await import('../src/models/Settings');
+    const t = truthfulTrust([...DEFAULT_PRODUCT_TRUST], { returnsEnabled: true, returnWindowDays: 14, warrantyEnabled: true, warrantyMonths: 12 });
+    expect(t.map((x) => x.title?.en)).toEqual(['1-Year Warranty', '14-Day Return/Refund', '2–3 Days Fast Delivery', 'Customer Support']);
+    expect(t[1].title?.ar).toBe('إرجاع واسترداد خلال 14 يومًا');
+    const off = truthfulTrust([...DEFAULT_PRODUCT_TRUST], { returnsEnabled: false, warrantyEnabled: false });
+    expect(off.map((x) => x.icon)).toEqual(['truck', 'support']);
+    const custom = truthfulTrust([{ icon: 'return', title: { en: 'Easy returns', ar: 'إرجاع سهل' } }], { returnWindowDays: 7 });
+    expect(custom[0].title?.en).toBe('Easy returns');
   });
 });

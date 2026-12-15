@@ -1,3 +1,4 @@
+import type { Id } from '../../lib/id';
 import { env, isProd } from '../../config/env';
 import { badRequest, notFound, serviceUnavailable, unprocessable } from '../../lib/errors';
 import { logger } from '../../lib/logger';
@@ -6,6 +7,7 @@ import { queueOrderConfirmation } from '../../integrations/notifications/order-c
 import { integration, loadIntegrations } from '../../integrations/credentials';
 import { effectiveCardGateway, providerByName, providerFor, sandboxAllowed, type OnlineMethod } from '../../integrations/payments';
 import { moyasarProvider } from '../../integrations/payments/moyasar';
+import { myFatoorahProvider } from '../../integrations/payments/myfatoorah';
 import { tabbyProvider } from '../../integrations/payments/tabby';
 import type { StatusResult } from '../../integrations/payments/types';
 import { Order, Payment, getSettings, type SettingsDoc } from '../../models';
@@ -32,6 +34,7 @@ export function availablePaymentMethods(settings: SettingsDoc) {
 export function gatewayDiagnostics() {
   const m = integration('moyasar');
   const t = integration('tabby');
+  const f = integration('myfatoorah');
   return {
     cardGateway: effectiveCardGateway(),
     sandboxAllowed: sandboxAllowed(),
@@ -39,6 +42,11 @@ export function gatewayDiagnostics() {
     moyasarWebhookSecretSet: Boolean(m.values.webhookSecret),
     moyasarSource: m.source,
     moyasarMode: m.mode,
+    myfatoorahConfigured: myFatoorahProvider.isConfigured(),
+    myfatoorahWebhookSecretSet: Boolean(f.values.webhookSecret),
+    myfatoorahSource: f.source,
+    myfatoorahMode: f.mode,
+    myfatoorahCountry: f.values.country ?? '',
     tabbyConfigured: tabbyProvider.isConfigured(),
     tabbyWebhookSecretSet: Boolean(t.values.webhookSecret),
     tabbySource: t.source,
@@ -47,7 +55,7 @@ export function gatewayDiagnostics() {
 }
 
 type PayableOrder = {
-  _id: unknown;
+  _id: Id;
   orderNumber: string;
   lang?: string | null;
   total: number;
@@ -95,7 +103,7 @@ export async function initiatePayment(order: PayableOrder, accessToken: string |
 }
 
 /** Payment statuses from which a gateway "paid" may still be applied (late success included). */
-const PAYABLE_PAYMENT_STATUSES = ['initiated', 'pending', 'authorized', 'failed', 'cancelled', 'expired'];
+const PAYABLE_PAYMENT_STATUSES = ['initiated', 'pending', 'authorized', 'failed', 'cancelled', 'expired'] as const;
 
 /**
  * Applies an authoritative gateway status to our records. Idempotent: running it twice for the

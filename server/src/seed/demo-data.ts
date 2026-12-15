@@ -5,6 +5,7 @@
  * flagged on the storefront as "Sample product". Replace with the client's product list (Q14)
  * using `npm run import:products`, then run `npm run seed:demo -- --remove`.
  */
+import type { CONNECTORS } from '../models/Product';
 const img = (cat: string) => [{ url: `/placeholders/${cat}.svg`, alt: { ar: 'صورة المنتج قيد التجهيز', en: 'Product photo coming soon' } }];
 const L = (ar: string, en: string) => ({ ar, en });
 const black = { key: 'black', name: L('أسود', 'Black'), hex: '#111111' };
@@ -24,7 +25,7 @@ type Demo = {
   stock: number;
   featured?: boolean;
   isBundle?: boolean;
-  attributes: { capacityMah?: number; powerW?: number; connectors: string[]; color?: typeof black };
+  attributes: { capacityMah?: number; powerW?: number; connectors: (typeof CONNECTORS)[number][]; color?: typeof black };
   specs: { label: { ar: string; en: string }; value: { ar: string; en: string } }[];
   images: ReturnType<typeof img>;
   tags?: string[];

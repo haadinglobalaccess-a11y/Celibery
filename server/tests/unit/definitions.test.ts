@@ -72,13 +72,15 @@ describe('integration credential rules', () => {
 });
 
 describe('robots.txt', () => {
-  it('blocks only AI crawlers when AI access is turned off, always keeps private paths out, and uses an absolute sitemap', () => {
+  it('blocks only AI crawlers when AI access is turned off, keeps signed-in API areas out, and uses an absolute sitemap', () => {
     const on = robotsTxt(true, 'https://celibery.sa/');
     const off = robotsTxt(false, 'https://celibery.sa');
     expect(on).toContain('Sitemap: https://celibery.sa/sitemap.xml');
-    expect(on).toContain('User-agent: GPTBot\nAllow: /\nDisallow: /admin\n');
+    expect(on).toContain('User-agent: GPTBot\nAllow: /\nDisallow: /api/admin/\nDisallow: /api/me/\nDisallow: /api/auth/\n');
     expect(off).toContain('User-agent: GPTBot\nDisallow: /\n');
-    expect(off).toContain('User-agent: *\nAllow: /\nDisallow: /admin\n');
-    expect(off.match(/Disallow: \/api\//g)!.length).toBe(1);
+    expect(off).toContain('User-agent: *\nAllow: /\nDisallow: /api/admin/\n');
+    // Pages are never blocked (their noindex must be readable); the public read API stays crawlable
+    // because Google renders the storefront with it.
+    expect(on).not.toMatch(/Disallow: \/(admin|\*\/checkout|\*\/account|api\/)\n/);
   });
 });

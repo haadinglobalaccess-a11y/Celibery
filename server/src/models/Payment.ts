@@ -3,7 +3,7 @@ import { Schema, model, models, type InferSchemaType, type Model, Types } from '
 const PaymentSchema = new Schema(
   {
     order: { type: Schema.Types.ObjectId, ref: 'Order', required: true, index: true },
-    provider: { type: String, enum: ['sandbox', 'moyasar', 'tabby', 'cod'], required: true },
+    provider: { type: String, enum: ['sandbox', 'moyasar', 'myfatoorah', 'tabby', 'cod'], required: true },
     method: { type: String, required: true },
     amount: { type: Number, required: true, min: 0 },
     currency: { type: String, default: 'SAR' },
@@ -13,7 +13,7 @@ const PaymentSchema = new Schema(
       default: 'initiated',
       index: true,
     },
-    /** Gateway-side identifier (Moyasar invoice/payment id, Tabby payment id, sandbox id). */
+    /** Gateway-side identifier (Moyasar invoice/payment id, MyFatoorah InvoiceId, Tabby payment id, sandbox id). */
     providerRef: { type: String, index: true },
     redirectUrl: { type: String, default: '' },
     /** Set once when a capture is requested (authorise-then-capture gateways) so it is never sent twice. */

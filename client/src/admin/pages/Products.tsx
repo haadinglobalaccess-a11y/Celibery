@@ -10,6 +10,22 @@ import { useToast } from '../../state/toast';
 import { AHead, Card, dt, en, ErrorBox, F, fromSarInput, LocInput, Modal, Pager, ProductPicker, sar, Status, toSarInput, usePerms } from '../kit';
 import { ImageGallery, ProductVideos, type GalleryImage, type ProductVideoInput } from '../media';
 import { BulkImagesModal } from './BulkImages';
+import { SeoFields } from '../SeoFields';
+import { seoCopy } from '../../lib/seoCopy';
+
+/** What the storefront uses when the SEO fields are empty (same formulas as lib/seoCopy.ts). */
+function productSeoDefaults(f: { name: Localized; shortDescription: Localized; description: Localized; price: string; stock: string }) {
+  const price = fromSarInput(f.price) ?? 0;
+  const inStock = Number(f.stock || 0) > 0;
+  const one = (l: 'ar' | 'en') => {
+    const name = f.name?.[l] || f.name?.[l === 'ar' ? 'en' : 'ar'] || '';
+    const text = f.shortDescription?.[l] || f.description?.[l] || '';
+    return { title: name ? seoCopy.productTitle(l, name) : '', description: name ? seoCopy.productDescription(l, { name, text, price, inStock }) : '' };
+  };
+  const ar = one('ar');
+  const en = one('en');
+  return { title: { ar: ar.title, en: en.title }, description: { ar: ar.description, en: en.description } };
+}
 
 type Row = { _id: string; sku: string; slug: string; model: string; name: Localized; price: number; stock: number; status: string; featured: boolean; flagship?: boolean; dataSource: string; images: { url: string }[]; category?: { name: Localized } };
 
@@ -683,8 +699,13 @@ export function ProductEdit() {
           </Card>
           <Card title="SEO (optional)">
             <div className="form-grid">
-              <LocInput label="Page title" value={f.seoTitle} onChange={(v) => up({ seoTitle: v })} />
-              <LocInput label="Meta description" value={f.seoDescription} onChange={(v) => up({ seoDescription: v })} />
+              <SeoFields
+                title={f.seoTitle}
+                description={f.seoDescription}
+                onChange={(v) => up({ seoTitle: v.title, seoDescription: v.description })}
+                auto={productSeoDefaults(f)}
+                path={(l) => `/${l}/p/${f.slug || 'product'}`}
+              />
             </div>
           </Card>
         </div>

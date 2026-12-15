@@ -68,19 +68,15 @@ e2e/                         Playwright end-to-end tests
 
 ## Documentation
 
-- [docs/HERO-INTRO-REPORT-2026-11-03.md](docs/HERO-INTRO-REPORT-2026-11-03.md) — homepage hero opening sequence "The future is here": acts, rules kept, tests
-- [docs/3D-UPGRADE-REPORT-2026-11-03.md](docs/3D-UPGRADE-REPORT-2026-11-03.md) — immersive 3D storefront upgrade: files, components, tests, missing assets
-- [docs/3D-EXPERIENCE.md](docs/3D-EXPERIENCE.md) — 3D design system, performance rules, how to add GLB product models
-- [docs/UPGRADE-REPORT-2026-11-03.md](docs/UPGRADE-REPORT-2026-11-03.md) — production-readiness upgrade: what changed, test results, migration, checklists
 - [docs/ADMIN-SETTINGS-GUIDE.md](docs/ADMIN-SETTINGS-GUIDE.md) — staff guide: settings, media upload/URL, policies, refunds
-- [docs/PAYMENTS-GUIDE.md](docs/PAYMENTS-GUIDE.md) — Moyasar / Tabby credentials, test → live
-- [docs/REQUIREMENTS-CHECKLIST.md](docs/REQUIREMENTS-CHECKLIST.md) — every requirement (Q1–Q39) with PASS / PARTIAL / BLOCKED / NOT VERIFIED status
-- [docs/COMPLETION-REPORT.md](docs/COMPLETION-REPORT.md) — latest changes, what was verified, completion percentages
-- [docs/screenshots/](docs/screenshots/) — storefront preview screenshots (sample data)
-- [docs/PENDING-CLIENT-INFO.md](docs/PENDING-CLIENT-INFO.md) — information, credentials and approvals still needed
-- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — GitHub → Vercel + Atlas, environment variables, gateway setup
+- [docs/PRODUCT-UPLOAD-GUIDE.md](docs/PRODUCT-UPLOAD-GUIDE.md) — adding products and photos
+- [docs/PAYMENTS-GUIDE.md](docs/PAYMENTS-GUIDE.md) — MyFatoorah / Moyasar / Tabby credentials, test → live
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — hosting, environment variables, gateway setup
 - [docs/API.md](docs/API.md) — API reference
 - [docs/TESTING.md](docs/TESTING.md) — how to run the tests and what they cover
-- [docs/HERO-VIDEO-BRIEF.md](docs/HERO-VIDEO-BRIEF.md) — hero video specification (Q7)
-- [docs/CATEGORY-FILTERS-FOR-APPROVAL.md](docs/CATEGORY-FILTERS-FOR-APPROVAL.md) — category names and filters for approval (Q13, Q18)
+- [docs/SEO.md](docs/SEO.md) — SEO setup
+- [docs/ai/](docs/ai/) — AI Store Manager, Customer Support AI, AI providers
+- [docs/REQUIREMENTS-CHECKLIST.md](docs/REQUIREMENTS-CHECKLIST.md) — every requirement (Q1–Q39) with status
+- [docs/PENDING-CLIENT-INFO.md](docs/PENDING-CLIENT-INFO.md) — information, credentials and approvals still needed
+- Operations: [security](docs/security/), [disaster recovery](docs/disaster-recovery/), [infrastructure](docs/infrastructure/), [launch checklist](docs/production-readiness/)
 - [docs/product-import-template.csv](docs/product-import-template.csv) — product list template (Q14)

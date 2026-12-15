@@ -1,3 +1,4 @@
+import type { Id } from '../../lib/id';
 import { env } from '../../config/env';
 import { conflict, notFound, unprocessable } from '../../lib/errors';
 import { logger } from '../../lib/logger';
@@ -30,7 +31,7 @@ import { safeName } from '../../lib/person-name';
  * No payment credentials are ever included — only the payment method name.
  */
 
-const KIND = 'order_confirmation';
+const KIND = 'order_confirmation' as const;
 const TEMPLATE_KEY = 'order.confirmation';
 const LOCK_MS = 2 * 60_000;
 /** Minutes to wait after the 1st, 2nd, 3rd … failed attempt. */
@@ -95,11 +96,11 @@ const L = {
 
 /** The order fields a confirmation uses (an Order document, or the sample order for previews). */
 export type ConfirmationOrder = {
-  _id?: unknown;
+  _id?: Id;
   orderNumber: string;
   lang?: string | null;
   createdAt?: Date | string | null;
-  customer?: unknown;
+  customer?: Id | null;
   contact: { name: string; email: string; phone: string };
   shippingAddress: { fullName: string; phone: string; city: string; district: string; street: string; buildingNumber?: string | null; postalCode?: string | null; shortAddress?: string | null };
   items: { name: { ar?: string | null; en?: string | null }; quantity: number; unitPrice: number; lineTotal: number }[];
@@ -271,7 +272,7 @@ const confirmedLike = (status: string) => ['confirmed', 'processing', 'shipped',
  * again for the same order does nothing (idempotent). `link` may carry the guest's private order
  * link for the immediate attempt; it is never stored.
  */
-export async function queueOrderConfirmation(orderId: unknown, opts: { link?: string } = {}) {
+export async function queueOrderConfirmation(orderId: Id, opts: { link?: string } = {}) {
   try {
     const order = await Order.findById(orderId).lean();
     if (!order || !confirmedLike(order.status)) return;
@@ -303,7 +304,7 @@ export async function queueOrderConfirmation(orderId: unknown, opts: { link?: st
  * Attempts one queued/failed confirmation email. Claims it atomically, so concurrent callers
  * (immediate attempt, scheduled retry, admin button) never send it twice. Returns the record.
  */
-export async function processConfirmationEmail(id: unknown, opts: { link?: string } = {}) {
+export async function processConfirmationEmail(id: Id, opts: { link?: string } = {}) {
   const now = new Date();
   const claimed = await OrderNotification.findOneAndUpdate(
     {
@@ -392,7 +393,7 @@ export async function retryOrderNotifications(limit = 20) {
 // WhatsApp (click-to-chat; no API)
 // ---------------------------------------------------------------------------------------------
 
-type OrderLike = ConfirmationOrder & { _id: unknown };
+type OrderLike = ConfirmationOrder & { _id: Id };
 
 /** Prepares (or, with `again`, re-prepares) the WhatsApp confirmation. Sends nothing. */
 async function prepareWhatsApp(order: OrderLike, opts: { auto?: boolean; again?: boolean; by?: string }) {
@@ -446,7 +447,7 @@ export async function adminSendConfirmationEmail(orderId: string, by: string, op
   if (!confirmedLike(order.status)) throw unprocessable('ORDER_NOT_CONFIRMED', 'Only confirmed orders get an order confirmation (this order is not paid / confirmed).');
   const to = clean(order.contact?.email).toLowerCase();
   if (!to) throw unprocessable('NO_EMAIL', 'This order has no email address.');
-  const base = { order: order._id, channel: 'email', kind: KIND };
+  const base = { order: order._id, channel: 'email' as const, kind: KIND };
   let rec = await OrderNotification.findOne(base).lean();
   if (!rec) {
     try {
@@ -481,7 +482,7 @@ export async function adminPrepareWhatsApp(orderId: string, by: string, opts: { 
 
 /** Staff opened WhatsApp with the prepared message. Recorded — but this is NOT a delivery. */
 export async function adminWhatsAppOpened(orderId: string, by: string) {
-  const base = { order: orderId, channel: 'whatsapp', kind: KIND };
+  const base = { order: orderId, channel: 'whatsapp' as const, kind: KIND };
   const h = hist('opened', 'opened', 'WhatsApp opened with the prepared message — not confirmed as sent', by);
   const r = await OrderNotification.findOneAndUpdate({ ...base, status: { $in: ['prepared', 'opened'] } }, { $set: { status: 'opened', openedAt: new Date() }, $push: { history: h } }, { new: true }).lean();
   if (!r) {

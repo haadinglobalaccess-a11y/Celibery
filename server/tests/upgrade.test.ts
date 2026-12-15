@@ -223,7 +223,7 @@ describe('payment gateway credentials (encrypted, masked, permission-gated)', ()
     expect(JSON.stringify(list.body)).not.toContain(secret);
     // Stored encrypted at rest.
     const raw = await IntegrationCredential.findOne({ provider: 'moyasar' }).select('+modes.test.secrets').lean().orFail();
-    const stored = Object.values(raw.modes!.test.secrets as Record<string, string>);
+    const stored = Object.values(raw.modes!.test.secrets as unknown as Record<string, string>);
     expect(stored.every((v) => v.startsWith('v1:'))).toBe(true);
     expect(JSON.stringify(raw)).not.toContain(secret);
     // Public endpoints never expose it.
