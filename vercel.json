@@ -28,6 +28,10 @@
       "destination": "/api/index"
     },
     {
+      "source": "/merchant-feed-:lang(ar|en).xml",
+      "destination": "/api/index"
+    },
+    {
       "source": "/llms.txt",
       "destination": "/api/index"
     },

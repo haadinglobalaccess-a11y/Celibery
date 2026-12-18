@@ -23,6 +23,7 @@ import { adminRoutes } from './modules/admin';
 import { authRoutes } from './modules/auth/auth.routes';
 import { llms, llmsFull, robots, sitemap, sitemapPart } from './modules/catalog/catalog.controller';
 import { legacyRedirects } from './modules/seo/legacy-redirects';
+import { merchantFeed } from './modules/seo/merchant-feed';
 import { prerender } from './modules/seo/prerender';
 import { PRIVATE_PATH, normalizePath, spaStatus } from './modules/seo/route-status';
 import { catalogRoutes } from './modules/catalog/catalog.routes';
@@ -177,6 +178,7 @@ export function createApp(opts: { serveClient?: string } = {}): Express {
   });
   app.get('/sitemap.xml', databaseGate, ah(sitemap));
   app.get('/sitemap-:n(\\d+).xml', databaseGate, ah(sitemapPart));
+  app.get('/merchant-feed-:lang(ar|en).xml', databaseGate, ah(merchantFeed));
   app.get('/robots.txt', databaseGate, ah(robots));
   app.get('/llms.txt', databaseGate, ah(llms));
   app.get('/llms-full.txt', databaseGate, ah(llmsFull));

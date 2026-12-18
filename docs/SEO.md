@@ -72,6 +72,9 @@ Pages without their own image share `/brand/celibery-logo-480.png` in link previ
 - Quality gate: `server/tests/seo-quality.test.ts` crawls every sitemap URL as Googlebot and fails on
   missing/duplicate titles or descriptions, wrong canonical, noindex, H1 count, missing alt text,
   dangling JSON-LD references and internal links that 404.
+- `/merchant-feed-ar.xml`, `/merchant-feed-en.xml`: Google Merchant Center product feeds (free listings
+  and Shopping) from live prices and stock. Sample products and products without a photo are left out.
+  Shipping is set in Merchant Center, not in the feed.
 - `/llms.txt`: short store summary for AI assistants.
 - `/llms-full.txt`: the full catalogue (names in English and Arabic, link, price incl. VAT,
   availability, SKU/model, specifications) so AI assistants answer with correct, current facts.

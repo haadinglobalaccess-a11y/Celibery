@@ -23,6 +23,7 @@ export function Login() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useSeo(t.auth.login, undefined, { noindex: true });
+  if (user?.type === 'staff') return <Navigate to="/admin" replace />;
   if (user?.type === 'customer') return <Navigate to={safeNext(params.get('next'), lang)} replace />;
 
   const submit = async (e: FormEvent) => {
@@ -30,8 +31,8 @@ export function Login() {
     setBusy(true);
     setError('');
     try {
-      await login(email, password);
-      nav(safeNext(params.get('next'), lang), { replace: true });
+      const me = await login(email, password);
+      nav(me.type === 'staff' ? '/admin' : safeNext(params.get('next'), lang), { replace: true });
     } catch (err) {
       // Staff accounts with two-factor authentication sign in through the admin page.
       setError(errorText(err, t, lang));
