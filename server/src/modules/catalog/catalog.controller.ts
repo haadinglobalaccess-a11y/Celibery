@@ -346,13 +346,15 @@ async function sitemapEntries(): Promise<string[]> {
   const liveCollections = (
     await Promise.all(collections.map(async (c) => ((await svc.collectionWithProducts(c.slug).catch(() => null))?.products?.length ? c : null)))
   ).filter((c): c is (typeof collections)[number] => Boolean(c));
+  const hasBundles =
+    Boolean(await Product.exists({ status: 'active', isBundle: true })) || Boolean((await svc.collectionWithProducts('bundles').catch(() => null))?.products?.length);
   const base = env.PUBLIC_SITE_URL.replace(/\/$/, '');
   const abs = (u: string) => (/^https?:\/\//i.test(u) ? u : `${base}${u.startsWith('/') ? '' : '/'}${u}`);
   type U = { path: string; lastmod?: Date; images?: string[] };
   const urls: U[] = [
     { path: '' },
     { path: '/shop' },
-    { path: '/bundles' },
+    ...(hasBundles ? [{ path: '/bundles' }] : []),
     { path: '/about' },
     { path: '/contact' },
     { path: '/support' },

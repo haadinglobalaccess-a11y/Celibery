@@ -4,14 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#111111" />
-    <script>
-      if (!location.pathname.startsWith('/admin')) {
-        var theme;
-        try { theme = localStorage.getItem('celibery-theme'); } catch (_) {}
-        document.documentElement.dataset.theme = theme === 'dark' || theme === 'light'
-          ? theme : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-      }
-    </script>
+    <script src="/theme-init.js"></script>
     <title>CELIBERY International</title>
     <meta name="description" content="CELIBERY International — chargers, power banks, cables, headphones and tech essentials in Saudi Arabia." />
     <!-- Official CELIBERY icon (C⚡E from the client logo on Midnight Black) — built by scripts/generate-favicons.mjs -->

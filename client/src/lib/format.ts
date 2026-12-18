@@ -89,3 +89,7 @@ export function placeholderFor(categorySlug?: string) {
   const known = ['headphones', 'power-banks', 'car-essentials', 'cables', 'charging-adapters', 'tech-essentials'];
   return `/placeholders/${known.includes(categorySlug ?? '') ? categorySlug : 'tech-essentials'}.svg`;
 }
+
+/** True once Admin has published at least one bundle; the Bundles links stay hidden until then. */
+export const hasBundles = (home?: { collections: { kind?: string; products?: unknown[] }[] } | null) =>
+  Boolean(home?.collections.some((c) => c.kind === 'bundles' && c.products?.length));

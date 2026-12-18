@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n/I18n';
-import { L } from '../lib/format';
+import { hasBundles, L } from '../lib/format';
 import { cloudinaryAt } from '../lib/media';
 import { useCached } from '../lib/hooks';
 import type { HomeData } from '../lib/types';
@@ -194,9 +194,11 @@ export function Footer() {
                     <Link to={p(`/c/${c.slug}`)}>{L(c.name, lang)}</Link>
                   </li>
                 ))}
-                <li>
-                  <Link to={p('/bundles')}>{t.nav.bundles}</Link>
-                </li>
+                {hasBundles(home) ? (
+                  <li>
+                    <Link to={p('/bundles')}>{t.nav.bundles}</Link>
+                  </li>
+                ) : null}
               </ul>
             </div>
             <div>

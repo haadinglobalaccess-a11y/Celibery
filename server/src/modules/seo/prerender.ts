@@ -546,6 +546,7 @@ async function bundlesPage(c: Ctx): Promise<Built> {
     title: t.bundles,
     description: clip(`${t.bundlesDesc} ${seoCopy.collectionDescription(lang, t.bundles, items.length)}`),
     h1: t.bundles,
+    noindex: items.length === 0, // an empty list is a thin page
     body: `<p>${esc(t.bundlesDesc)}</p>${productList(items, lang, base)}`,
     image: items[0]?.images?.[0]?.url,
     crumbs: [{ name: t.bundles, path: '/bundles' }],
