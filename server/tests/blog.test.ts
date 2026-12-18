@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { BlogPost } from '../src/models';
+import { STARTER_POSTS } from '../src/modules/blog/starter-posts';
 import { app, client, createStaff, useDatabase } from './helpers';
 
 useDatabase();
@@ -16,10 +17,10 @@ describe('blog', () => {
     const admin = await createStaff('admin');
     const r = await admin.post('/api/admin/content/blog/starter');
     expect(r.status).toBe(200);
-    expect(r.body.data.added).toEqual(['how-to-choose-a-power-bank', 'what-is-a-gan-charger', 'usb-c-vs-lightning-cable-guide']);
+    expect(r.body.data.added).toEqual(STARTER_POSTS.map((p) => p.slug));
     expect((await admin.post('/api/admin/content/blog/starter')).body.data.added).toEqual([]);
     const list = (await admin.get('/api/admin/content/blog')).body.data as { status: string; title: { ar: string; en: string } }[];
-    expect(list).toHaveLength(3);
+    expect(list).toHaveLength(STARTER_POSTS.length);
     expect(list.every((p) => p.status === 'draft' && p.title.ar && p.title.en)).toBe(true);
     const shop = client();
     expect((await shop.get('/api/blog')).body.data).toEqual([]);

@@ -149,7 +149,7 @@ export function BlogAdmin() {
             </table>
           </div>
         ) : (
-          <p className="muted">No articles yet. Start with “Add starter guides” (three buying guides as drafts) or write a new article.</p>
+          <p className="muted">No articles yet. Start with “Add starter guides” (buying guides as drafts) or write a new article.</p>
         )}
       </Card>
       {edit ? (

@@ -1,10 +1,24 @@
+import { KSA_GUIDES } from './ksa-guides';
+
+type Text = { en: string; ar: string };
+export type StarterPost = {
+  slug: string;
+  tags: string[];
+  categories: string[];
+  /** Only link products up to this capacity (guides about flying must not recommend larger power banks). */
+  maxCapacityMah?: number;
+  title: Text;
+  excerpt: Text;
+  body: Text;
+};
+
 /**
  * Starter buying guides, added as DRAFTS from Admin → Website content → Blog ("Add starter guides").
  * General, verifiable technical guidance only — no product claims. The store team reviews (and the
  * Arabic is checked by a native speaker) before publishing. Sub-headings are the questions people ask
  * search engines and AI assistants, each answered directly in the first sentence (AEO/GEO).
  */
-export const STARTER_POSTS = [
+export const STARTER_POSTS: StarterPost[] = [
   {
     slug: 'how-to-choose-a-power-bank',
     tags: ['power-banks', 'buying-guide', 'travel'],
@@ -30,7 +44,7 @@ Output in watts (W) decides charging speed. Most phones fast-charge at 20–30 W
 **PD (USB Power Delivery)** is the fast-charging standard over USB-C used by iPhone, Samsung, Google and most laptops. **QC (Quick Charge)** is a fast-charging standard used mostly on USB-A ports and many Android phones. A power bank with both covers almost every device.
 
 ### Can I take a power bank on a plane?
-Yes, in your carry-on bag only — never in checked luggage. Airlines follow IATA rules based on watt-hours (Wh): up to 100 Wh is allowed, 100–160 Wh needs the airline's approval, and above 160 Wh is not allowed. To estimate Wh, multiply mAh by 3.7 and divide by 1,000: a 20,000 mAh power bank is about 74 Wh. Always check your airline's rules before you fly.
+Yes, in your carry-on bag only — never in checked luggage. Airlines follow IATA rules based on watt-hours (Wh): up to 100 Wh is allowed, 100–160 Wh needs the airline's approval, and above 160 Wh is not allowed, which rules out 50,000 mAh models. To estimate Wh, multiply mAh by 3.7 and divide by 1,000: a 20,000 mAh power bank is about 74 Wh. Press reports from May 2026 say flights in Saudi Arabia also limit each passenger to two power banks and ban charging them on board. Always check your airline's rules before you fly.
 
 ### Built-in cables or separate cables?
 Built-in cables mean nothing to forget — useful for travel. A power bank with ports gives you freedom to use your own cables. Many models offer both.
@@ -54,7 +68,7 @@ Built-in cables mean nothing to forget — useful for travel. A power bank with 
 **PD (USB Power Delivery)** معيار الشحن السريع عبر USB-C الذي تستخدمه أجهزة آيفون وسامسونج وجوجل ومعظم اللابتوبات. **QC (Quick Charge)** معيار شحن سريع يُستخدم غالباً عبر منافذ USB-A وفي كثير من جوالات أندرويد. الباور بانك الذي يدعم الاثنين يناسب معظم الأجهزة.
 
 ### هل يمكنني أخذ الباور بانك في الطائرة؟
-نعم، في حقيبة اليد فقط — وليس في الأمتعة المشحونة. تتبع شركات الطيران قواعد IATA المبنية على الواط ساعة (Wh): حتى 100 واط ساعة مسموح، ومن 100 إلى 160 واط ساعة يحتاج موافقة شركة الطيران، وما فوق 160 واط ساعة غير مسموح. لحساب الواط ساعة تقريباً اضرب المللي أمبير في 3.7 ثم اقسم على 1000: باور بانك 20,000 مللي أمبير يساوي تقريباً 74 واط ساعة. تأكد دائماً من قواعد شركة الطيران قبل السفر.
+نعم، في حقيبة اليد فقط — وليس في الأمتعة المشحونة. تتبع شركات الطيران قواعد IATA المبنية على الواط ساعة (Wh): حتى 100 واط ساعة مسموح، ومن 100 إلى 160 واط ساعة يحتاج موافقة شركة الطيران، وما فوق 160 واط ساعة غير مسموح، وهذا يشمل موديلات 50,000 مللي أمبير. لحساب الواط ساعة تقريباً اضرب المللي أمبير في 3.7 ثم اقسم على 1000: باور بانك 20,000 مللي أمبير يساوي تقريباً 74 واط ساعة. وذكرت تقارير صحفية في مايو 2026 أن الرحلات في السعودية تسمح أيضاً بجهازين فقط لكل مسافر وتمنع شحنهما على متن الطائرة. تأكد دائماً من قواعد شركة الطيران قبل السفر.
 
 ### كابلات مدمجة أم كابلات منفصلة؟
 الكابلات المدمجة تعني أنك لن تنسى الكابل — مفيدة للسفر. أما المنافذ فتمنحك حرية استخدام كابلاتك. كثير من الموديلات تجمع الاثنين.
@@ -181,4 +195,5 @@ Most charging cables also transfer data (photos, files), but speeds differ. If y
 معظم كابلات الشحن تنقل البيانات أيضاً (الصور والملفات)، لكن السرعات تختلف. إذا كنت تنقل ملفات كبيرة باستمرار، راجع سرعة نقل البيانات في تفاصيل المنتج.`,
     },
   },
+  ...KSA_GUIDES,
 ];

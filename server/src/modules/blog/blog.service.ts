@@ -44,7 +44,7 @@ export async function addStarterPosts() {
     if (await BlogPost.exists({ slug: s.slug })) continue;
     const cats = await Category.find({ slug: { $in: s.categories } }).select('_id').lean();
     const related = cats.length
-      ? await Product.find({ category: { $in: cats.map((c) => c._id) }, status: 'active', dataSource: { $ne: 'demo' } }).select('_id').sort({ featured: -1, sortOrder: 1 }).limit(4).lean()
+      ? await Product.find({ category: { $in: cats.map((c) => c._id) }, status: 'active', dataSource: { $ne: 'demo' }, ...(s.maxCapacityMah ? { 'attributes.capacityMah': { $gt: 0, $lte: s.maxCapacityMah } } : {}) }).select('_id').sort({ featured: -1, sortOrder: 1 }).limit(4).lean()
       : [];
     await BlogPost.create({ slug: s.slug, title: s.title, excerpt: s.excerpt, body: s.body, tags: s.tags, relatedProducts: related.map((p) => p._id), status: 'draft' });
     added.push(s.slug);
