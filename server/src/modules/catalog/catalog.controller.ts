@@ -10,7 +10,7 @@ import { BlogPost, Campaign, Category, NewsletterSubscription, Order, Page, Prod
 import { availablePaymentMethods } from '../payments/payment.service';
 import * as svc from './catalog.service';
 import { productListQuery } from './catalog.schemas';
-import { lastPublishedChange } from '../faq/faq.service';
+import { lastPublishedChange, publicFaqPage } from '../faq/faq.service';
 import { renderPolicyPage } from './policy-vars';
 
 export async function categories(_req: Request, res: Response) {
@@ -158,19 +158,29 @@ type LlmsInput = {
   siteUrl: string;
   storeName: string;
   description: string;
-  categories: { slug: string; name: string; productCount: number }[];
+  categories: { slug: string; name: string; productCount: number; description?: string }[];
   campaigns: { slug: string; title: string }[];
   pages: { slug: string; title: string; approved: boolean }[];
   guides?: { slug: string; title: string; excerpt: string }[];
+  /** Published FAQ, so assistants can answer store questions from this file alone. */
+  faqs?: { question: string; answer: string }[];
   delivery: string;
   payments: string[];
   contact: { email?: string; phone?: string; whatsapp?: string };
 };
 
+/** One sentence on what the store is, from its own categories, when no description is saved. */
+const llmsSummary = (cats: { name: string; productCount: number }[]) => {
+  const names = cats.filter((c) => c.productCount > 0).map((c) => c.name.toLowerCase());
+  return names.length ? `Online store in Saudi Arabia for CELIBERY products: ${names.join(', ')}.` : 'Online store in Saudi Arabia.';
+};
+
+const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
+
 /** llms.txt (https://llmstxt.org) — a plain summary of the public store for AI assistants (Q37). */
 export function llmsTxt(d: LlmsInput): string {
   const base = d.siteUrl.replace(/\/$/, '');
-  const out = [`# ${d.storeName}`, '', `> ${d.description || 'Online store in Saudi Arabia.'} Arabic is the default language (${base}/ar); English is available at ${base}/en.`, ''];
+  const out = [`# ${d.storeName}`, '', `> ${d.description || llmsSummary(d.categories)} Arabic is the default language (${base}/ar); English is available at ${base}/en.`, ''];
   if (d.delivery || d.payments.length) {
     out.push('## Buying');
     if (d.delivery) out.push(`- Delivery: ${d.delivery}`);
@@ -178,10 +188,11 @@ export function llmsTxt(d: LlmsInput): string {
     out.push('');
   }
   if (d.categories.length) {
-    out.push('## Shop', ...d.categories.map((c) => `- [${c.name}](${base}/en/c/${c.slug}): ${c.productCount} product${c.productCount === 1 ? '' : 's'}`), `- [Bundles & Gift Kits](${base}/en/bundles)`, '');
+    out.push('## Shop', ...d.categories.map((c) => `- [${c.name}](${base}/en/c/${c.slug}): ${c.productCount} product${c.productCount === 1 ? '' : 's'}${c.description ? `. ${oneLine(c.description)}` : ''}`), `- [Bundles & Gift Kits](${base}/en/bundles)`, '');
   }
   if (d.campaigns.length) out.push('## Current campaigns', ...d.campaigns.map((c) => `- [${c.title}](${base}/en/campaign/${c.slug})`), '');
-  if (d.guides?.length) out.push('## Buying guides', ...d.guides.map((g) => `- [${g.title}](${base}/en/blog/${g.slug})${g.excerpt ? `: ${g.excerpt}` : ''}`), '');
+  if (d.guides?.length) out.push('## Buying guides', ...d.guides.map((g) => `- [${g.title}](${base}/en/blog/${g.slug}) ([Arabic](${base}/ar/blog/${g.slug}))${g.excerpt ? `: ${g.excerpt}` : ''}`), '');
+  if (d.faqs?.length) out.push('## Common questions', ...d.faqs.flatMap((f) => [`### ${oneLine(f.question)}`, oneLine(f.answer), '']));
   if (d.pages.length) out.push('## Policies', ...d.pages.map((p) => `- [${p.title}](${base}/en/page/${p.slug})${p.approved ? '' : ' (draft, pending approval)'}`), '');
   const contact = [d.contact.email && `Email: ${d.contact.email}`, d.contact.phone && `Phone: ${d.contact.phone}`, d.contact.whatsapp && `WhatsApp: +${d.contact.whatsapp.replace(/^\+/, '')}`].filter(Boolean);
   if (contact.length) out.push('## Contact', ...contact.map((c) => `- ${c}`), '');
@@ -231,10 +242,16 @@ export function llmsFullTxt(d: { siteUrl: string; storeName: string; categories:
       out.push(`- Availability: ${p.stock > 0 ? 'in stock' : 'out of stock'}`);
       out.push(`- SKU: ${p.sku}${p.model ? ` · Model: ${p.model}` : ''}`);
       const a = p.attributes ?? {};
-      if (a.capacityMah) out.push(`- Capacity: ${a.capacityMah.toLocaleString('en-US')} mAh`);
+      // Airlines use watt-hours: mAh × 3.7 V (nominal cell voltage) ÷ 1000.
+      if (a.capacityMah) out.push(`- Capacity: ${a.capacityMah.toLocaleString('en-US')} mAh (about ${Math.round((a.capacityMah * 3.7) / 1000)} Wh at 3.7 V)`);
       if (a.powerW) out.push(`- Power: ${a.powerW} W`);
       if (a.connectors?.length) out.push(`- Connectors: ${a.connectors.join(', ')}`);
-      for (const s of p.specs ?? []) if (s.label?.en && s.value?.en) out.push(`- ${s.label.en}: ${s.value.en}`);
+      for (const s of p.specs ?? []) {
+        if (!s.label?.en || !s.value?.en) continue;
+        // Already listed above from the product record.
+        if ((s.label.en === 'Model' && p.model) || (s.label.en === 'Capacity' && a.capacityMah)) continue;
+        out.push(`- ${s.label.en}: ${s.value.en}`);
+      }
       if (p.shortDescription?.en) out.push('', p.shortDescription.en.replace(/\s+/g, ' ').trim());
       out.push('');
     }
@@ -263,7 +280,7 @@ export async function llmsFull(_req: Request, res: Response) {
 
 export async function llms(_req: Request, res: Response) {
   const now = new Date();
-  const [s, cats, campaigns, pages, guides] = await Promise.all([
+  const [s, cats, campaigns, pages, guides, faq] = await Promise.all([
     getSettings(),
     svc.listCategories(),
     Campaign.find({ active: true, $and: [{ $or: [{ startsAt: null }, { startsAt: { $exists: false } }, { startsAt: { $lte: now } }] }, { $or: [{ endsAt: null }, { endsAt: { $exists: false } }, { endsAt: { $gte: now } }] }] })
@@ -271,6 +288,7 @@ export async function llms(_req: Request, res: Response) {
       .lean(),
     Page.find().select('slug title status').sort({ slug: 1 }).lean(),
     BlogPost.find({ status: 'published', publishedAt: { $ne: null, $lte: now } }).select('slug title excerpt').sort({ publishedAt: -1 }).limit(50).lean(),
+    publicFaqPage().catch(() => null),
   ]);
   const en = (l?: { en?: string; ar?: string }) => l?.en || l?.ar || '';
   const c = s?.commerce ?? {};
@@ -288,10 +306,11 @@ export async function llms(_req: Request, res: Response) {
       siteUrl: env.PUBLIC_SITE_URL,
       storeName: en(s?.business?.name) || 'CELIBERY International',
       description: en(s?.business?.description),
-      categories: cats.map((x) => ({ slug: x.slug, name: en(x.name as { en?: string }), productCount: x.productCount })),
+      categories: cats.map((x) => ({ slug: x.slug, name: en(x.name as { en?: string }), productCount: x.productCount, description: (x as { description?: { en?: string } }).description?.en })),
       campaigns: campaigns.map((x) => ({ slug: x.slug, title: en(x.title as { en?: string }) })),
       pages: pages.map((p) => ({ slug: p.slug, title: en(p.title as { en?: string }) || p.slug, approved: p.status === 'approved' })),
       guides: guides.map((g) => ({ slug: g.slug, title: en(g.title as { en?: string }) || g.slug, excerpt: en(g.excerpt as { en?: string }) })),
+      faqs: (faq?.items ?? []).filter((f) => f.question?.en && f.answer?.en).slice(0, 30).map((f) => ({ question: f.question!.en!, answer: f.answer!.en! })),
       delivery: c.warrantyEnabled && c.warrantyMonths ? `${delivery}; ${c.warrantyMonths}-month warranty` : delivery,
       payments,
       contact: { email: s?.business?.email || undefined, phone: s?.business?.phone || undefined, whatsapp: s?.business?.whatsappNumber || undefined },
