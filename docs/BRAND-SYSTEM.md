@@ -42,6 +42,8 @@ The wordmark is too wide for a square icon. The icon is the logo's opening **Câš
 
 ## Surfaces and imagery
 
+- **Light by default.** The storefront is light for everyone; dark mode applies only when the visitor picks it with the header button (`client/public/theme-init.js`).
+- **Campaign images.** Use only real CELIBERY product photos and the official wordmark. AI-generated scenes have shown an invented "C" logo. Approved hero images live in `client/public/brand/hero/`.
 - **Hybrid theme (Q1).** Shopping pages are light: shop, category, search and collection headers use only the light tones (`porcelain`, `mist`, `sand`). The dark tones (`obsidian`, `graphite`, `midnight`) are reserved for homepage premium sections, the PDP "At a glance" band and the footer.
 - **One image stage.** Product cards, the product gallery and bag lines all present products on the Cloud surface (`--surface`). Cut-out imagery (white-background product photography and the placeholder drawings in `public/placeholders/`) is multiplied onto it, so each product sits on one seamless tile. Full-bleed campaign artwork keeps its own matte (`--cx-art-matte`).
 - **Product photography brief.** Shoot on pure white (`#FFFFFF`), with the whole product in frame and no cropping, in square 1:1 format. The site removes the white automatically.

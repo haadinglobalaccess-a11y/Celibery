@@ -56,3 +56,80 @@ html[data-theme='dark'] .cx-pdp .gallery__main img { mix-blend-mode: normal; }
   .header .lang-switch { padding-inline: 6px; }
   .header__bar { gap: 6px; }
 }
+
+/* ---------- Dark theme: surfaces the light design paints white ---------- */
+html[data-theme='dark'] .cx-pdp__hero {
+  background:
+    radial-gradient(60% 50% at 25% 30%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--paper) 0%, var(--surface) 100%);
+}
+html[data-theme='dark'] .auth-box { background: var(--surface); }
+html[data-theme='dark'] :is(.page-head h1, .title-3d, .auth-box h1) { text-shadow: none; }
+html[data-theme='dark'] body :is(
+  .storefront .cx-info__card, .storefront .summary, .cx-trust__item, .cx-trust__item:hover, .cx-tabs,
+  .cx-bag .summary, .cx-checkout .summary, .cx-checkout .info-row, .cx-inbox__item, .cx-inbox__item:hover,
+  .cx-pdp__more, .account__empty, .account nav a.active, .modal__box, .drawer, .cart-peek, .card, .service,
+  .rv-own, .rv-photo--add, .trk__eta, .trk__ship, .trk__dot, .newsletter--3d, .seg
+) {
+  background: var(--surface);
+  color: var(--ink);
+}
+html[data-theme='dark'] body :is(.qty, .cx-buy .qty, .cx-buy__wish, .cx-restock__input, .currency-switch__select, .currency-switch__select option, #main .input, #main .select, #main .textarea, .searchbox .input, .searchbox .input:focus) {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+html[data-theme='dark'] .cx-trust__text strong { color: var(--ink); }
+html[data-theme='dark'] body .storefront .faq-home .faq-list .faq-item,
+html[data-theme='dark'] .storefront .faq-list .faq-item { background: var(--surface-2); }
+html[data-theme='dark'] .storefront .faq-list .faq-q__icon { background: var(--line); }
+
+/* Light fills that stay light, and --ink fills that turn light: their text must be dark. */
+html[data-theme='dark'] .storefront .cx-card .cx-card__add.cx-card__add--pill:not(.is-added),
+html[data-theme='dark'] .storefront .cx-card .cx-card__wish,
+html[data-theme='dark'] .hv-card__play,
+html[data-theme='dark'] .gallery__play,
+html[data-theme='dark'] .skip-link,
+html[data-theme='dark'] .toast,
+html[data-theme='dark'] .announce,
+html[data-theme='dark'] .badge--dark,
+html[data-theme='dark'] .cx-tag--ink,
+html[data-theme='dark'] .step-num,
+html[data-theme='dark'] .cx-checkout .step-num,
+html[data-theme='dark'] .lang-switch:hover,
+html[data-theme='dark'] .chip[aria-pressed='true'],
+html[data-theme='dark'] .faq-chip[aria-pressed='true'],
+html[data-theme='dark'] .seg button[aria-selected='true'],
+html[data-theme='dark'] .cx-catnav__item[aria-current='page'],
+html[data-theme='dark'] #main .account nav a.active,
+html[data-theme='dark'] .cx-scenes__cta:is(:hover, :focus-visible),
+html[data-theme='dark'] .storefront .faq-more:is(:hover, :focus-visible),
+html[data-theme='dark'] .storefront .faq-list .faq-item.is-open .faq-q__icon,
+html[data-theme='dark'] :is(.cx-bag, .cx-checkout) .code-form .btn,
+html[data-theme='dark'] .gallery__rail.is-scrollable .gallery__rail-arrow:hover:not(:disabled) {
+  color: #111;
+}
+html[data-theme='dark'] .cx-chip[aria-pressed='true'] { background: var(--ink); color: #111; }
+html[data-theme='dark'] .storefront .faq-list .faq-item.is-open .faq-q__icon { background: var(--ink); }
+html[data-theme='dark'] .cx-catnav__all { background: var(--surface-2); }
+html[data-theme='dark'] #main .account nav a.active { background: var(--ink); }
+
+/* Header buttons once the page is scrolled (or on pages without a hero). */
+html[data-theme='dark'] body .header.is-scrolled .header__actions > :is(.icon-btn, .lang-switch, .currency-switch),
+html[data-theme='dark'] body:not(:has(.campaign-hero-slider)) .header .header__actions > :is(.icon-btn, .lang-switch, .currency-switch) {
+  background: var(--surface-2);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+/* The support chat is a light panel in both themes: keep the light tokens inside it. */
+html[data-theme='dark'] .sc-panel {
+  color-scheme: light;
+  --ink: #111111;
+  --ink-2: #242b30;
+  --paper: #ffffff;
+  --surface: #f5f7f8;
+  --surface-2: #e9edef;
+  --line: #e3e8ea;
+  --muted: #5f686d;
+  --accent-text: color-mix(in srgb, var(--accent) 68%, #000);
+}

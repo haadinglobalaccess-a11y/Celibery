@@ -277,11 +277,14 @@ const itemListLd = (items: ListProduct[], lang: Lang, base: string, name: string
 
 type SettingsT = Awaited<ReturnType<typeof getSettings>>;
 
+/** A social profile's own address: links copied from an app carry share tracking (?share_id=…). */
+export const profileUrl = (u: string) => (/^https?:\/\/([a-z]+\.)*(instagram|snapchat|tiktok|x|twitter)\.com\//i.test(u) ? u.replace(/[?#].*$/, '') : u);
+
 /** The store as an entity: every page links to it (Offer seller, publisher) by @id. Only real settings. */
 function organizationLd(settings: SettingsT, lang: Lang, base: string) {
   const b = settings?.business;
   const name = L(b?.name as Loc, lang) || 'CELIBERY International';
-  const social = Object.values((b as { social?: Record<string, string> } | undefined)?.social ?? {}).filter((v) => typeof v === 'string' && /^https?:\/\//.test(v));
+  const social = Object.values((b as { social?: Record<string, string> } | undefined)?.social ?? {}).filter((v) => typeof v === 'string' && /^https?:\/\//.test(v)).map(profileUrl);
   const logo = abs((settings?.brand as { logoUrl?: string } | undefined)?.logoUrl, base) || `${base}/brand/celibery-logo-480.png`;
   const legal = L((b as { legalName?: Loc } | undefined)?.legalName, lang);
   return {
@@ -543,6 +546,7 @@ async function bundlesPage(c: Ctx): Promise<Built> {
     title: t.bundles,
     description: clip(`${t.bundlesDesc} ${seoCopy.collectionDescription(lang, t.bundles, items.length)}`),
     h1: t.bundles,
+    noindex: items.length === 0, // an empty list is a thin page
     body: `<p>${esc(t.bundlesDesc)}</p>${productList(items, lang, base)}`,
     image: items[0]?.images?.[0]?.url,
     crumbs: [{ name: t.bundles, path: '/bundles' }],

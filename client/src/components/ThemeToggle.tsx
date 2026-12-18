@@ -11,20 +11,18 @@ function savedTheme(): Theme | null {
   } catch { return null; }
 }
 
+/** Light is the brand default (docs/BRAND-SYSTEM.md); dark only when the visitor chooses it. */
 export function ThemeToggle() {
   const { lang } = useI18n();
-  const [theme, setTheme] = useState<Theme>(() => savedTheme() ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  const [theme, setTheme] = useState<Theme>(() => savedTheme() ?? 'light');
 
   useEffect(() => {
-    const media = matchMedia('(prefers-color-scheme: dark)');
-    const sync = () => setTheme(savedTheme() ?? (media.matches ? 'dark' : 'light'));
+    const sync = () => setTheme(savedTheme() ?? 'light');
     const onStorage = (event: StorageEvent) => {
       if (event.key === key || event.key === null) sync();
     };
-    media.addEventListener('change', sync);
     window.addEventListener('storage', onStorage);
     return () => {
-      media.removeEventListener('change', sync);
       window.removeEventListener('storage', onStorage);
       delete document.documentElement.dataset.theme;
     };

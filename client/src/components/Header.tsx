@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useI18n } from '../i18n/I18n';
-import { L, placeholderFor } from '../lib/format';
+import { hasBundles, L, placeholderFor } from '../lib/format';
 import { cloudinaryAt } from '../lib/media';
 import { useCached } from '../lib/hooks';
 import { useScrolled } from '../lib/motion';
@@ -115,6 +115,7 @@ export function Header() {
 
   const categories = home?.categories ?? [];
   const productsFor = (id: string) => home?.categoryProducts.find((c) => c.categoryId === id)?.items ?? [];
+  const bundles = hasBundles(home);
   const copy = storeCopy(lang);
   const activeCat = categories.find((c) => c._id === megaCat) ?? categories[0];
   const months = settings?.commerce?.warrantyMonths ?? 0;
@@ -146,7 +147,7 @@ export function Header() {
             <button aria-expanded={mega} aria-controls="mega" onClick={() => setMega((v) => !v)} onMouseEnter={() => setMega(true)} onFocus={() => setMega(true)}>
               {t.nav.shop} <Icon name="chevronDown" className="icon" />
             </button>
-            <Link to={p('/bundles')}>{t.nav.bundles}</Link>
+            {bundles ? <Link to={p('/bundles')}>{t.nav.bundles}</Link> : null}
             <Link to={p('/track')}>{t.nav.track}</Link>
             <Link to={p('/blog')}>{lang === 'ar' ? 'المدونة' : 'Blog'}</Link>
             <Link to={p('/faq')}>{t.footer.help}</Link>
@@ -213,7 +214,7 @@ export function Header() {
                   ))}
                 </ul>
                 <div className="mx__more">
-                  <Link to={p('/bundles')}>{t.nav.bundles}</Link>
+                  {bundles ? <Link to={p('/bundles')}>{t.nav.bundles}</Link> : null}
                   <Link to={p('/shop')}>{t.nav.allProducts}</Link>
                 </div>
               </div>
@@ -260,7 +261,7 @@ export function Header() {
                   {L(c.name, lang)}
                 </Link>
               ))}
-              <Link to={p('/bundles')}>{t.nav.bundles}</Link>
+              {bundles ? <Link to={p('/bundles')}>{t.nav.bundles}</Link> : null}
               <Link to={p('/blog')}>{lang === 'ar' ? 'المدونة' : 'Blog'}</Link>
               <Link to={p('/faq')}>{t.footer.help}</Link>
               <Link to={p('/track')} className="mnav__util mnav__util--first">
