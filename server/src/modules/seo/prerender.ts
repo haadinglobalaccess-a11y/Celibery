@@ -190,6 +190,9 @@ const T = {
     blogDesc: 'أدلة شراء ونصائح من سيليبري: كيف تختار الباور بانك والشاحن والكابل المناسب لجوالك وسفرك.',
     productsInArticle: 'منتجات في هذا المقال',
     moreArticles: 'مقالات أخرى',
+    guides: 'أدلة تساعدك على الاختيار',
+    supportIntro: 'تجد هنا إجابات الأسئلة الشائعة وتتبع الطلب وسياسات التوصيل والضمان والإرجاع. إذا احتجت إلى مساعدة إضافية فتواصل معنا مباشرة.',
+    contactIntro: 'فريق سيليبري يساعدك في اختيار المنتج المناسب ومتابعة طلبك وأسئلة التوصيل والضمان والإرجاع. اذكر رقم الطلب في رسالتك إن وجد حتى نخدمك أسرع.',
     policies: 'السياسات',
     featured: 'منتجات مختارة',
     related: 'منتجات ذات صلة',
@@ -229,6 +232,9 @@ const T = {
     blogDesc: 'Buying guides and tips from CELIBERY: how to choose the right power bank, charger and cable for your phone and travel.',
     productsInArticle: 'Products in this article',
     moreArticles: 'More articles',
+    guides: 'Guides to help you choose',
+    supportIntro: 'Find answers to common questions, track your order, and read the delivery, warranty and returns policies. If you need more help, contact us directly.',
+    contactIntro: 'The CELIBERY team can help you choose the right product, follow your order, and answer delivery, warranty and returns questions. Include your order number if you have one, so we can help you faster.',
     policies: 'Policies',
     featured: 'Featured products',
     related: 'Related products',
@@ -266,6 +272,11 @@ function productList(items: ListProduct[], lang: Lang, base: string) {
     .join('')}</ul>`;
 }
 
+type Guide = { slug: string; title?: Loc; excerpt?: Loc };
+const guideList = (guides: Guide[] | undefined, lang: Lang, base: string) =>
+  guides?.length
+    ? `<section><h2>${esc(T[lang].guides)}</h2><ul>${guides.map((g) => `<li><a href="${base}/${lang}/blog/${esc(g.slug)}">${esc(L(g.title, lang))}</a>${L(g.excerpt, lang) ? `<p>${esc(L(g.excerpt, lang))}</p>` : ''}</li>`).join('')}</ul></section>`
+    : '';
 const itemListLd = (items: ListProduct[], lang: Lang, base: string, name: string) => ({
   '@type': 'ItemList',
   name,
@@ -418,7 +429,7 @@ async function categoryPage(c: Ctx, slug: string): Promise<Built | null> {
     noindex: items.length === 0,
     // Only the category's own text is page content (the storefront shows it too); the automatic
     // summary is used for the meta description alone.
-    body: `${paras(own)}${productList(items, lang, base)}${others.length ? `<nav aria-label="${esc(t.categories)}"><h2>${esc(t.categories)}</h2><ul>${others.map((x) => `<li><a href="${base}/${lang}/c/${esc(x.slug)}">${esc(L(x.name as Loc, lang))}</a></li>`).join('')}</ul></nav>` : ''}`,
+    body: `${paras(own)}${productList(items, lang, base)}${guideList(found.guides as Guide[], lang, base)}${others.length ? `<nav aria-label="${esc(t.categories)}"><h2>${esc(t.categories)}</h2><ul>${others.map((x) => `<li><a href="${base}/${lang}/c/${esc(x.slug)}">${esc(L(x.name as Loc, lang))}</a></li>`).join('')}</ul></nav>` : ''}`,
     image: (cat as { image?: { url?: string } }).image?.url || items[0]?.images?.[0]?.url,
     crumbs: [
       { name: t.shop, path: '/shop' },
@@ -437,6 +448,7 @@ type FullProduct = Awaited<ReturnType<typeof catalog.getProduct>> & {
   category?: { slug?: string; name?: Loc } | null;
   images?: { url: string; alt?: Loc }[];
   related?: ListProduct[];
+  guides?: Guide[];
   sku?: string;
   model?: string;
   price: number;
@@ -473,9 +485,10 @@ async function productPage(c: Ctx, slug: string): Promise<Built | null> {
     `<p><strong>${esc(price)}</strong> — ${esc(t.priceVat)}. ${esc(p.available ? t.inStock : t.outOfStock)}.</p>`,
     p.sku ? `<p>SKU: ${esc(p.sku)}${p.model ? ` · ${lang === 'ar' ? 'الموديل' : 'Model'}: ${esc(p.model)}` : ''}</p>` : '',
     short ? `<p>${esc(short)}</p>` : '',
-    long ? `<section>${paras(long)}</section>` : '',
+    long ? `<section>${richHtml(long)}</section>` : '',
     specs.length ? `<section><h2>${esc(t.specs)}</h2><table><tbody>${specs.map((s) => `<tr><th scope="row">${esc(L(s.label, lang))}</th><td>${esc(L(s.value, lang))}</td></tr>`).join('')}</tbody></table></section>` : '',
     cat?.slug ? `<p><a href="${base}/${lang}/c/${esc(cat.slug)}">${esc(L(cat.name, lang))}</a></p>` : '',
+    guideList(p.guides, lang, base),
     related.length ? `<section><h2>${esc(t.related)}</h2>${productList(related, lang, base)}</section>` : '',
   ].join('');
   const currency = (settings?.commerce as { currency?: string } | undefined)?.currency || 'SAR';
@@ -655,14 +668,11 @@ function infoPage(c: Ctx, kind: 'about' | 'contact' | 'support'): Built {
   ].join('');
   const story = L((settings?.homepage as { brandStory?: Loc } | undefined)?.brandStory, lang) || L(b?.description as Loc, lang) || t.story;
   const title = kind === 'about' ? t.about : kind === 'contact' ? t.contact : t.supportTitle;
-  const body =
-    kind === 'about'
-      ? paras(story)
-      : kind === 'contact'
-        ? contact
-          ? `<ul>${contact}</ul>`
-          : ''
-        : `<ul><li><a href="${base}/${lang}/faq">${esc(t.faq)}</a></li><li><a href="${base}/${lang}/track">${esc(t.track)}</a></li><li><a href="${base}/${lang}/contact">${esc(t.contact)}</a></li></ul>`;
+  // The same content people see on these pages (client CustomerInfo.tsx): text, contacts, help links.
+  const body = [
+    kind === 'about' ? paras(story) : `<p>${esc(kind === 'contact' ? t.contactIntro : t.supportIntro)}</p>${contact ? `<ul>${contact}</ul>` : ''}`,
+    `<ul><li><a href="${base}/${lang}/faq">${esc(t.faqTitle)}</a></li><li><a href="${base}/${lang}/track">${esc(t.track)}</a></li><li><a href="${base}/${lang}/contact">${esc(t.contact)}</a></li></ul>`,
+  ].join('');
   return { status: 200, title, description: clip(kind === 'about' ? story : kind === 'contact' ? t.contactDesc : t.supportDesc), h1: title, body, crumbs: [{ name: title, path: `/${kind}` }], ld: [{ '@type': kind === 'about' ? 'AboutPage' : kind === 'contact' ? 'ContactPage' : 'WebPage', name: title }] };
 }
 

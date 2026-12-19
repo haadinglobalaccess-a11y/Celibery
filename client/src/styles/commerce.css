@@ -47,6 +47,10 @@ html[lang='ar'] .storefront .cx-display { letter-spacing: 0; line-height: 1.4; }
 .storefront .cx-info__contacts, .storefront .cx-info__links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 32px; }
 .storefront .cx-info__card { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 24px; background: #f5f7f8; border: 1px solid var(--cx-line); border-radius: 14px; min-height: 96px; overflow-wrap: anywhere; }
 .storefront .cx-info__contacts .cx-info__card { align-items: flex-start; flex-direction: column; }
+.storefront .cx-info > .cx-lead { margin-bottom: 24px; }
+.storefront .cx-guides { padding-block: 40px 8px; }
+.storefront .cx-guides h2 { font-size: clamp(1.4rem, 2.4vw, 2rem); margin-bottom: 20px; }
+.storefront .cx-guides__text { display: block; margin-top: 8px; font-size: .875rem; color: var(--cx-muted, #5b6670); }
 .storefront .cx-info__card:hover { border-color: var(--accent); }
 .storefront .faq-page__head { padding-block: 32px; }
 .storefront .faq-title--page { font-size: clamp(1.9rem, 3vw, 3rem); }

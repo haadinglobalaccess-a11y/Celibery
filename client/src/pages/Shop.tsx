@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import { GuideLinks } from '../components/GuideLinks';
 import { ProductCard, ProductGridSkeleton } from '../components/ProductCard';
 import { Crumbs, EmptyState, ErrorState, NotFound } from '../components/ui';
 import { useI18n } from '../i18n/I18n';
@@ -11,7 +12,7 @@ import { cloudinaryAt, responsiveImg } from '../lib/media';
 import { useApi, useCached } from '../lib/hooks';
 import { useSeo } from '../lib/useSeo';
 import { categoryFacts, seoCopy } from '../lib/seoCopy';
-import type { Category, Collection, Facets, ProductCardData } from '../lib/types';
+import type { Category, Collection, Facets, Guide, ProductCardData } from '../lib/types';
 import { storeCopy } from '../storefront/copy';
 import { TrustStrip } from '../storefront/TrustStrip';
 
@@ -163,7 +164,7 @@ export default function Shop({ mode, collectionSlug }: { mode: Mode; collectionS
   const colSlug = collectionSlug ?? (mode === 'collection' ? slug : undefined);
   const q = params.get('q') ?? '';
 
-  const cat = useApi<{ category: Category; facets: Facets }>(mode === 'category' && slug ? `/api/categories/${slug}` : null);
+  const cat = useApi<{ category: Category; facets: Facets; guides?: Guide[] }>(mode === 'category' && slug ? `/api/categories/${slug}` : null);
   const col = useApi<Collection>(colSlug ? `/api/collections/${colSlug}` : null);
 
   const query = useMemo(
@@ -417,6 +418,7 @@ export default function Shop({ mode, collectionSlug }: { mode: Mode; collectionS
           </section>
         </div>
       </div>
+      {mode === 'category' ? <GuideLinks guides={cat.data?.guides} /> : null}
       {drawer ? (
         <>
           <div className="overlay" onClick={() => setDrawer(false)} />

@@ -5,6 +5,7 @@ import { ProductCard, ProductImage } from '../components/ProductCard';
 import { ProductReviews } from '../components/ProductReviews';
 import { ProductTrust } from '../components/ProductTrust';
 import { RestockForm } from '../components/RestockForm';
+import { GuideLinks } from '../components/GuideLinks';
 import { RichText } from '../components/RichText';
 import { Crumbs, ErrorState, NotFound, Price, ProductName, Quantity, Spinner } from '../components/ui';
 import { useI18n } from '../i18n/I18n';
@@ -297,6 +298,7 @@ export default function ProductPage() {
 
       {settings?.reviewsEnabled && data.reviews && slug ? <ProductReviews slug={slug} summary={data.reviews} /> : null}
 
+      <GuideLinks guides={data.guides} />
       {data.bundles.length ? (
         <section className="cx-pdp__section cx-pdp__more">
           <div className="container">
