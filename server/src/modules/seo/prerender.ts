@@ -753,7 +753,8 @@ async function blogPostPage(c: Ctx, slug: string): Promise<Built | null> {
         author: { '@type': 'Organization', name: p.author || 'CELIBERY', url: `${base}/${lang}` },
         publisher: { '@id': `${base}/#organization` },
         ...(p.tags?.length ? { keywords: p.tags.join(', ') } : {}),
-        ...(p.products?.length ? { mentions: p.products.map((x) => ({ '@type': 'Product', name: L(x.name, lang), url: `${base}/${lang}/p/${x.slug}` })) } : {}),
+        // Thing, not Product: Google rejects a Product without a price; the full one is on its own page.
+        ...(p.products?.length ? { mentions: p.products.map((x) => ({ '@type': 'Thing', name: L(x.name, lang), url: `${base}/${lang}/p/${x.slug}` })) } : {}),
       },
     ],
   };
