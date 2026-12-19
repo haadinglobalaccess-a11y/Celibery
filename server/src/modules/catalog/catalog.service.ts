@@ -3,7 +3,7 @@ import type { QueryFilter, Types } from 'mongoose';
 import { escapeRegex } from '../../lib/http';
 import { notFound } from '../../lib/errors';
 import { cleanLocLine, cleanLocRich } from '../../lib/text';
-import { AiConfig, Banner, Campaign, Category, Discount, Order, Product, ProductCollection, Review, getSettings, type CONNECTORS, type ProductDoc } from '../../models';
+import { AiConfig, Banner, BlogPost, Campaign, Category, Discount, Order, Product, ProductCollection, Review, getSettings, type CONNECTORS, type ProductDoc } from '../../models';
 import { DEFAULT_PRODUCT_TRUST } from '../../models/Settings';
 import type { ProductListQuery } from './catalog.schemas';
 import { availablePaymentMethods } from '../payments/payment.service';
@@ -110,14 +110,27 @@ export async function categoryFacets(categoryId: Types.ObjectId, filters: string
   return out;
 }
 
+/** Published buying guides that recommend any of these products (linked from product and category pages). */
+export function guidesForProducts(ids: Types.ObjectId[]) {
+  if (!ids.length) return Promise.resolve([]);
+  return BlogPost.find({ status: 'published', publishedAt: { $ne: null, $lte: new Date() }, relatedProducts: { $in: ids } })
+    .select('slug title excerpt')
+    .sort({ publishedAt: -1, _id: -1 })
+    .limit(4)
+    .lean();
+}
+
 /** Category page header and filter facets (public cache; unknown slugs are never cached). */
 export const getCategory = (slug: string) => cached(`category:${slug}`, () => loadCategory(slug));
 
 async function loadCategory(slug: string) {
   const category = await Category.findOne({ slug, active: true }).lean();
   if (!category) throw notFound('Category');
-  const facets = await categoryFacets(category._id, category.filters as string[]);
-  return { category, facets };
+  const [facets, products] = await Promise.all([
+    categoryFacets(category._id, category.filters as string[]),
+    Product.find({ category: category._id, status: 'active' }).select('_id').lean(),
+  ]);
+  return { category, facets, guides: await guidesForProducts(products.map((p) => p._id)) };
 }
 
 /**
@@ -204,7 +217,7 @@ async function loadProduct(slug: string) {
   const low = settings?.commerce?.lowStockThreshold ?? 5;
 
   const relatedIds = (p.related ?? []) as Types.ObjectId[];
-  const [relatedExplicit, sameCategory, bundles, bundleItems] = await Promise.all([
+  const [relatedExplicit, sameCategory, bundles, bundleItems, guides] = await Promise.all([
     relatedIds.length ? Product.find({ _id: { $in: relatedIds }, status: 'active' }).select(PUBLIC_PRODUCT_FIELDS).limit(8).lean() : [],
     Product.find({ category: (p.category as unknown as { _id: Types.ObjectId })._id, status: 'active', _id: { $ne: p._id } })
       .select(PUBLIC_PRODUCT_FIELDS)
@@ -215,6 +228,7 @@ async function loadProduct(slug: string) {
     p.isBundle && p.bundleItems?.length
       ? Product.find({ _id: { $in: p.bundleItems.map((b) => b.product) } }).select('slug name images model price status').lean()
       : [],
+    guidesForProducts([p._id]),
   ]);
   const related = (relatedExplicit.length ? relatedExplicit : sameCategory).map((r) => toPublicProduct(r as unknown as LeanProduct, low));
 
@@ -236,6 +250,7 @@ async function loadProduct(slug: string) {
     bundle: bundleValue(p as unknown as { price: number; isBundle?: boolean; availableFrom?: Date | null; availableUntil?: Date | null }, bi ?? [], bundleItems as unknown as { _id: unknown; price: number; status: string }[]),
     offer: await productOffer(p as unknown as { _id: Types.ObjectId; category: unknown }),
     related,
+    guides,
     bundles: bundles.map((b) => toPublicProduct(b as unknown as LeanProduct, low)),
     reviews,
     delivery: {

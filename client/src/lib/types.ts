@@ -37,7 +37,11 @@ export type ProductCardData = {
   attributes?: { capacityMah?: number; powerW?: number; connectors?: string[]; color?: { key: string; name: Localized; hex?: string } };
 };
 
+export type Guide = { slug: string; title: Localized; excerpt?: Localized };
+
 export type ProductDetail = ProductCardData & {
+  /** Published buying guides that recommend this product. */
+  guides?: Guide[];
   description: Localized;
   specs: { label: Localized; value: Localized }[];
   warrantyMonths: number;

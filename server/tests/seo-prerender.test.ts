@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { Category, Faq, Product } from '../src/models';
+import { BlogPost, Category, Faq, Product } from '../src/models';
+import { bumpPublicCacheVersion } from '../src/lib/public-cache';
 import { isBot } from '../src/modules/seo/bots';
 import { seoCopy } from '../src/modules/seo/copy';
 import { app, createStaff, useDatabase } from './helpers';
@@ -50,6 +51,30 @@ describe('server-rendered pages for crawlers', () => {
     expect(r.status, JSON.stringify(r.body)).toBe(201);
     slug = r.body.data.slug;
     await Product.updateOne({ slug }, { $set: { dataSource: 'client' } });
+  });
+
+  it('product and category pages link to the published guides that recommend the product', async () => {
+    const p = await Product.findOne({ slug }).lean();
+    const guide = (s: string, status: 'published' | 'draft') => ({ slug: s, title: { ar: 'دليل', en: `Guide ${s}` }, excerpt: { ar: 'ملخص', en: 'Short answer.' }, body: { ar: 'نص', en: 'Text' }, status, publishedAt: new Date(Date.now() - 1000), relatedProducts: [p!._id] });
+    await BlogPost.create([guide('live-guide', 'published'), guide('draft-guide', 'draft')]);
+    await bumpPublicCacheVersion();
+    await new Promise((r) => setTimeout(r, 1100)); // version check is memoised for one second
+    for (const path of [`/en/p/${slug}`, '/en/c/power-banks']) {
+      const h = (await bot(path)).text;
+      expect(h).toContain('Guides to help you choose');
+      expect(h).toMatch(/\/en\/blog\/live-guide">Guide live-guide/);
+      expect(h).not.toContain('draft-guide');
+    }
+    await BlogPost.deleteMany({ slug: { $in: ['live-guide', 'draft-guide'] } });
+  });
+
+  it('contact and support pages have real text and help links', async () => {
+    for (const kind of ['contact', 'support']) {
+      const h = (await bot(`/en/${kind}`)).text;
+      expect(h).toMatch(/order/);
+      expect(h).toContain('/en/track');
+    }
+    expect((await bot('/en/contact')).text).toContain('Include your order number');
   });
 
   it('product page: one H1, title, description, canonical, hreflang, Open Graph and Product + Breadcrumb JSON-LD', async () => {

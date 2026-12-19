@@ -45,6 +45,9 @@ export default function CustomerInfo({ mode }: { mode: 'about' | 'support' | 'co
       </div>
       {home?.brandStory.imageUrl ? <img {...responsiveImg(home.brandStory.imageUrl, '(max-width: 767px) 100vw, 45vw')} alt={L(business?.name, lang) || 'CELIBERY'} decoding="async" /> : null}
     </section> : null}
+    {mode !== 'about' ? <p className="cx-lead">{mode === 'contact'
+      ? text('The CELIBERY team can help you choose the right product, follow your order, and answer delivery, warranty and returns questions. Include your order number if you have one, so we can help you faster.', 'فريق سيليبري يساعدك في اختيار المنتج المناسب ومتابعة طلبك وأسئلة التوصيل والضمان والإرجاع. اذكر رقم الطلب في رسالتك إن وجد حتى نخدمك أسرع.')
+      : text('Find answers to common questions, track your order, and read the delivery, warranty and returns policies. If you need more help, contact us directly.', 'تجد هنا إجابات الأسئلة الشائعة وتتبع الطلب وسياسات التوصيل والضمان والإرجاع. إذا احتجت إلى مساعدة إضافية فتواصل معنا مباشرة.')}</p> : null}
     {mode !== 'about' ? <div className="cx-info__contacts">
       {contacts.map(contact => <a className="cx-info__card" key={contact.label} href={contact.href}>
         <span className="cx-eyebrow">{contact.label}</span><strong dir="ltr">{contact.value}</strong>
