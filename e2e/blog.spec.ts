@@ -31,7 +31,7 @@ test('blog: admin adds starter guides; published articles show on /blog in Engli
     }
     await page.goto('/en/blog');
     await expect(page.locator('h1')).toHaveText('CELIBERY blog and buying guides');
-    await expect(page.locator('.cx-post')).toHaveCount(3);
+    await expect(page.locator('.cx-post')).toHaveCount(rows.length);
     await page.getByRole('link', { name: /How to choose the right power bank/ }).first().click();
     await expect(page).toHaveURL(/\/en\/blog\/how-to-choose-a-power-bank$/);
     await expect(page.locator('h1')).toHaveCount(1);

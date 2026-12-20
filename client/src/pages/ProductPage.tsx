@@ -61,7 +61,6 @@ export default function ProductPage() {
           ...(data.model ? { mpn: data.model } : {}),
           brand: { '@type': 'Brand', name: 'CELIBERY' },
           ...(seoDescription ? { description: seoDescription } : {}),
-          ...(typeof data.category === 'object' && data.category ? { category: L(data.category.name, lang) } : {}),
           image: (data.images ?? []).map((i) => absoluteUrl(i.url)).filter(Boolean),
           offers: {
             '@type': 'Offer',

@@ -115,6 +115,11 @@ describe('notify me when restocked', () => {
       for (let i = 0; i < 4; i++) {
         await RestockSubscription.updateOne({ _id: s._id }, { $set: { nextAttemptAt: new Date() } });
         await admin.post(`/api/admin/products/${p._id}/restock/send`).send({});
+        // The background sweep may have claimed it first: wait until this attempt is finished.
+        await eventually(async () => {
+          const now = (await RestockSubscription.findOne({ _id: s._id }).lean())!;
+          return (now.attempts === i + 2 && now.status !== 'sending') || null;
+        });
       }
       s = (await RestockSubscription.findOne({ email: 'flaky@test.local' }).lean())!;
       expect(s).toMatchObject({ status: 'failed', open: false, attempts: 5 });
