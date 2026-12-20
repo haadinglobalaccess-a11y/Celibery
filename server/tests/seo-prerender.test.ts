@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { BlogPost, Category, Faq, Product } from '../src/models';
+import { BlogPost, Category, Faq, Product, Settings } from '../src/models';
 import { bumpPublicCacheVersion } from '../src/lib/public-cache';
 import { isBot } from '../src/modules/seo/bots';
 import { seoCopy } from '../src/modules/seo/copy';
@@ -125,6 +125,14 @@ describe('server-rendered pages for crawlers', () => {
     expect(h).toContain('<h1>باور بانك سليبري 60000</h1>');
     expect(h).toContain('324.95 ر.س');
     expect(h).toContain('<meta property="og:locale" content="ar_SA">');
+  });
+
+  it('a store that never saved a return window still states the default 7 days, as its policy page does', async () => {
+    await Settings.updateOne({ key: 'store' }, { $unset: { 'commerce.returnWindowDays': 1 } });
+    bumpPublicCacheVersion();
+    const product = ldOf((await bot(`/en/p/${slug}`)).text)!['@graph'].find((x) => x['@type'] === 'Product')!;
+    expect(product.offers).toMatchObject({ hasMerchantReturnPolicy: { merchantReturnDays: 7 } });
+    expect(product).not.toHaveProperty('category'); // Google reports our own category names as invalid
   });
 
   it('unknown product, category and page answer 404 with noindex (no soft 404)', async () => {

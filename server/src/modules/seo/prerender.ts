@@ -350,7 +350,7 @@ function offerPolicyLd(settings: SettingsT, price: number, currency: string) {
       shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'SA' },
     };
   }
-  const days = Number(c.returnWindowDays ?? 0);
+  const days = Number(c.returnWindowDays ?? 7); // same default as the returns policy page and the return rules
   if (c.returnsEnabled === false) out.hasMerchantReturnPolicy = { '@type': 'MerchantReturnPolicy', applicableCountry: 'SA', returnPolicyCategory: 'https://schema.org/MerchantReturnNotPermitted' };
   else if (days > 0)
     out.hasMerchantReturnPolicy = { '@type': 'MerchantReturnPolicy', applicableCountry: 'SA', returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow', merchantReturnDays: days };
@@ -505,7 +505,7 @@ async function productPage(c: Ctx, slug: string): Promise<Built | null> {
             ...(p.model ? { mpn: p.model } : {}),
             brand: { '@type': 'Brand', name: 'CELIBERY' },
             description: clip(long || short || desc, 5000),
-            ...(cat ? { category: L(cat.name, lang) } : {}),
+            // No `category`: Google reports our own category names as invalid; the breadcrumb names it.
             ...(L(p.attributes?.color?.name, lang) ? { color: L(p.attributes?.color?.name, lang) } : {}),
             image: images.map((u) => abs(u, base)).filter(Boolean),
             ...(specs.length ? { additionalProperty: specs.map((s) => ({ '@type': 'PropertyValue', name: L(s.label, lang), value: L(s.value, lang) })) } : {}),

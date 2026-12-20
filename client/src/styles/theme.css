@@ -56,6 +56,13 @@ html[data-theme='dark'] .cx-pdp .gallery__main img { mix-blend-mode: normal; }
   .header .lang-switch { padding-inline: 6px; }
   .header__bar { gap: 6px; }
 }
+/* The theme button made the header 6px too wide at 390px and 10px too wide at 320px. */
+@media (min-width: 390px) and (max-width: 413px) {
+  .header .header__actions > .icon-btn { width: 36px; }
+}
+@media (max-width: 339px) {
+  .header__bar { gap: 2px; padding-inline: 8px; }
+}
 
 /* ---------- Dark theme: surfaces the light design paints white ---------- */
 html[data-theme='dark'] .cx-pdp__hero {
