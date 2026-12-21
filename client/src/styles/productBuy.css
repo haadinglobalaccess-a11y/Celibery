@@ -149,6 +149,9 @@
     min-width: 0;
     padding: 9px 12px;
   }
+  .cx-highlights li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
   .cx-highlights strong {
     font-size: 1rem;
   }
