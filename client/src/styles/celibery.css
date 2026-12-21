@@ -3233,12 +3233,13 @@ html[dir='rtl'] .cx-pdp .gallery__frame[data-dir='prev'] {
   body:not(:has(.campaign-hero-slider)) .header {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    background: rgb(255 255 255 / 0.97);
+    /* Solid: at 97% the text scrolling underneath showed through as grey ghost lines (21 Dec 2026). */
+    background: #fff;
   }
   .has-sticky-buy .sticky-buy {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    background: rgb(255 255 255 / 0.98);
+    background: #fff;
   }
 }
 /* Filter drawer: a hairline edge instead of an 80px-blur shadow (measured ~50ms cheaper to open on

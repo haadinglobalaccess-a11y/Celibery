@@ -64,6 +64,28 @@ html[data-theme='dark'] .cx-pdp .gallery__main img { mix-blend-mode: normal; }
   .header__bar { gap: 2px; padding-inline: 8px; }
 }
 
+/* Phones: the WhatsApp and support buttons were two 56-58px circles stacked over the page text and
+   product cards. Smaller and closer to the edge they still meet the 44px touch target. */
+@media (max-width: 639px) {
+  .wa-fab, .sc-fab { width: 48px; height: 48px; inset-inline-end: 14px; }
+  .wa-fab svg, .sc-fab svg { width: 22px; height: 22px; }
+  .sc-fab--stacked { bottom: calc(var(--sc-base) + 58px); }
+}
+
+/* The room kept free for the phone "Add to cart" bar sat between the product page and the footer,
+   an empty white band. It belongs under the footer, which the bar then covers. */
+@media (max-width: 959px) {
+  .has-sticky-buy { padding-bottom: 0; }
+  body:has(.has-sticky-buy) { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+}
+
+/* Phones and tablets: a tapped photo appears at once. The 760ms turn-and-fade read as a slow
+   gallery on a phone (it started from opacity 0); laptops keep the full animation. */
+@media (max-width: 899px) {
+  .cx-pdp .gallery__frame,
+  .gallery--3d .gallery__frame[data-dir] { animation-duration: 300ms; }
+}
+
 /* ---------- Dark theme: surfaces the light design paints white ---------- */
 html[data-theme='dark'] .cx-pdp__hero {
   background:

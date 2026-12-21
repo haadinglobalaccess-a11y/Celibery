@@ -3,6 +3,7 @@ import { Icon } from '../components/Icon';
 import { ProductImage } from '../components/ProductCard';
 import { useI18n } from '../i18n/I18n';
 import { L } from '../lib/format';
+import { srcSetFor } from '../lib/media';
 import type { Image, ProductVideo } from '../lib/types';
 import { finePointer } from './env';
 import { useTilt } from './TiltCard';
@@ -12,6 +13,8 @@ export type GalleryItem = { kind: 'image'; image: Image; packaging?: boolean } |
 
 /** Delay before a hovered thumbnail takes the main frame — long enough that sweeping across the strip doesn't flicker. */
 const HOVER_INTENT_MS = 90;
+/** `sizes` of the main frame photo; the background warm-up uses the same, so files are shared. */
+const MAIN_SIZES = '(max-width: 899px) 100vw, 50vw';
 
 /**
  * Product-page gallery: one main frame with a strip of thumbnails underneath.
@@ -36,6 +39,36 @@ export function InteractiveProductGallery({ items, name, category, stageRef }: {
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const hoverTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(hoverTimer.current), []);
+  // Fetch every photo at main-frame size once the page has loaded, so a tapped thumbnail shows at once.
+  // Measured 21 Dec 2026 on a phone: 1.9 s from tap to picture, because each 1200px file was only
+  // requested on the tap. Same srcset and sizes as the main frame, so the browser reuses the download.
+  useEffect(() => {
+    const photos = items.filter((it): it is Extract<GalleryItem, { kind: 'image' }> => it.kind === 'image').slice(1);
+    if (!photos.length) return;
+    let cancelled = false;
+    const warm = () => {
+      if (cancelled) return;
+      for (const it of photos) {
+        const img = new window.Image();
+        img.decoding = 'async';
+        const set = srcSetFor(it.image);
+        if (set) {
+          img.sizes = MAIN_SIZES;
+          img.srcset = set;
+        }
+        img.src = it.image.url;
+      }
+    };
+    const start = () => window.setTimeout(warm, 300);
+    if (document.readyState === 'complete') start();
+    else window.addEventListener('load', start, { once: true });
+    return () => {
+      cancelled = true;
+      window.removeEventListener('load', start);
+    };
+    // Keyed by the photo URLs: the parent may build a new `items` array on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items.map((it) => (it.kind === 'image' ? it.image.url : '')).join('|')]);
   const many = items.length > 1;
   const cur = items[idx];
   const isVideo = cur?.kind === 'video';
@@ -140,7 +173,7 @@ export function InteractiveProductGallery({ items, name, category, stageRef }: {
           {cur?.kind === 'video' ? (
             <VideoSlide video={cur.video} title={label(cur)} playing={playing === idx} onPlay={() => setPlaying(idx)} />
           ) : (
-            <ProductImage src={cur?.image.url} image={cur?.image} sizes="(max-width: 899px) 100vw, 50vw" alt={label(cur)} category={category} eager priority />
+            <ProductImage src={cur?.image.url} image={cur?.image} sizes={MAIN_SIZES} alt={label(cur)} category={category} eager priority />
           )}
         </div>
         {isVideo ? null : <span className="tilt__glare" aria-hidden="true" />}
