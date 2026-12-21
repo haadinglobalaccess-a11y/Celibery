@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import { ProductBuyMore, ProductPerks } from '../components/ProductBuyExtras';
 import { ProductCard, ProductImage } from '../components/ProductCard';
 import { ProductReviews } from '../components/ProductReviews';
 import { ProductTrust } from '../components/ProductTrust';
@@ -141,6 +142,19 @@ export default function ProductPage() {
                 <ProductName text={name} />
               </h1>
               {L(data.shortDescription, lang) ? <p className="cx-pdp__lead">{L(data.shortDescription, lang)}</p> : null}
+              {/* The product's own key numbers, readable at a glance before the price. */}
+              {attrs.length ? (
+                <ul className="cx-highlights" data-testid="product-highlights">
+                  {attrs.slice(0, 4).map(([k, v]) => (
+                    <li key={k}>
+                      <strong>
+                        <bdi>{v}</bdi>
+                      </strong>
+                      <span>{k}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
 
               <div className="pdp__meta cx-pdp__meta">
                 {data.model ? (
@@ -164,6 +178,7 @@ export default function ProductPage() {
                   {data.discountPercent ? <span className="cx-tag cx-tag--accent">{t.product.save(data.discountPercent)}</span> : null}
                 </div>
                 <small className="cx-pdp__vat">{t.product.vatIncluded}</small>
+                {data.available ? <ProductPerks price={data.price} /> : null}
                 {data.bundle?.value && data.bundle.savings > 0 ? (
                   <p className="cx-bundle-value" data-testid="bundle-value">
                     <span>{t.bundle.worth(money(data.bundle.value))}</span>
@@ -202,6 +217,7 @@ export default function ProductPage() {
                     <Icon name="heart" />
                   </button>
                 </div>
+                <ProductBuyMore available={Boolean(data.available)} onAdd={add} name={name} sku={data.sku} qty={qty} />
                 {!data.available && slug ? <RestockForm key={slug} slug={slug} /> : null}
 
                 {/* Admin-managed trust benefits (warranty, returns, delivery, support) */}
