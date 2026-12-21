@@ -26,6 +26,7 @@ import { legacyRedirects } from './modules/seo/legacy-redirects';
 import { merchantFeed } from './modules/seo/merchant-feed';
 import { prerender } from './modules/seo/prerender';
 import { PRIVATE_PATH, normalizePath, spaStatus } from './modules/seo/route-status';
+import { homeShell } from './modules/seo/hero-preload';
 import { catalogRoutes } from './modules/catalog/catalog.routes';
 import { blogRoutes } from './modules/blog/blog.routes';
 import { currencyRoutes } from './modules/currency/currency.routes';
@@ -263,6 +264,13 @@ export function createApp(opts: { serveClient?: string } = {}): Express {
         const rest = m?.[2] ?? '';
         const status = m ? await spaStatus(rest) : /^\/(faq|admin(\/.*)?)?$/.test(req.path) ? 200 : 404;
         if (status !== 200 || (m && PRIVATE_PATH.test(rest))) res.setHeader('X-Robots-Tag', 'noindex, follow');
+        // Homepage: name its first hero image in the page itself, so it downloads with the scripts
+        // instead of after them (modules/seo/hero-preload.ts).
+        if (status === 200 && (req.path === '/' || (m && /^\/?$/.test(rest)))) {
+          const html = await homeShell(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), m?.[1] === 'en' ? 'en' : 'ar');
+          res.setHeader('Cache-Control', 'no-cache');
+          return res.status(200).type('html').send(html);
+        }
         res.status(status).sendFile(path.join(dir, 'index.html'));
       }),
     );

@@ -67,9 +67,24 @@ const CLOUDINARY_UPLOAD = /^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/uploa
  * supported) on Cloudinary's side. Nothing is uploaded or changed — the URL only asks for a size.
  */
 export function cloudinarySrcSet(url: string | undefined | null, widths: number[] = CLOUDINARY_WIDTHS): string | undefined {
+  const m = cloudinaryParts(url);
+  if (!m) return undefined;
+  return widths.map((w) => `${m[0]}c_limit,w_${w},f_auto,q_auto/${m[1]} ${w}w`).join(', ');
+}
+
+/**
+ * Most product photos are stored with a delivery-only prefix (`f_auto,q_auto,c_limit,w_1600/`), which
+ * used to count as "already transformed": every product card then downloaded the 1600px file for a
+ * 280px slot (PageSpeed, 21 Dec 2026: 480 KiB too much on the homepage). That prefix only picks a size
+ * and format, so it is replaced; any other transformation (crops, effects) is left alone.
+ * Mirrored in server/src/modules/seo/hero-preload.ts.
+ */
+const DELIVERY_ONLY = /^(?:(?:f_auto|q_auto(?::\w+)?|c_limit|w_\d+),)*(?:f_auto|q_auto(?::\w+)?|c_limit|w_\d+)\//;
+function cloudinaryParts(url: string | undefined | null): [string, string] | null {
   const m = url ? CLOUDINARY_UPLOAD.exec(url) : null;
-  if (!m || /^[a-z]{1,3}_/.test(m[2])) return undefined; // URL already carries a transformation
-  return widths.map((w) => `${m[1]}c_limit,w_${w},f_auto,q_auto/${m[2]} ${w}w`).join(', ');
+  if (!m) return null;
+  const rest = m[2].replace(DELIVERY_ONLY, '');
+  return /^[a-z]{1,3}_/.test(rest) ? null : [m[1], rest]; // any other transformation: keep the URL as it is
 }
 
 /**
@@ -87,9 +102,9 @@ export function cloudinaryAt(url: string, width: number, opts?: { trim?: boolean
 export function cloudinaryAt(url: string | undefined | null, width: number, opts?: { trim?: boolean }): string | undefined;
 export function cloudinaryAt(url: string | undefined | null, width: number, opts?: { trim?: boolean }): string | undefined {
   if (!url) return url ?? undefined;
-  const m = CLOUDINARY_UPLOAD.exec(url);
-  if (!m || /^[a-z]{1,3}_/.test(m[2])) return url;
-  return `${m[1]}${opts?.trim ? 'e_trim/' : ''}c_limit,w_${width},f_auto,q_auto/${m[2]}`;
+  const m = cloudinaryParts(url);
+  if (!m) return url;
+  return `${m[0]}${opts?.trim ? 'e_trim/' : ''}c_limit,w_${width},f_auto,q_auto/${m[1]}`;
 }
 
 /**
