@@ -72,6 +72,24 @@ describe('old Shopify URLs redirect permanently to the new storefront (SEO migra
     }
   });
 
+  it('old handles that differ from the new slug find the product by its model code, else its category', async () => {
+    const cases: [string, string][] = [
+      // same model (CEL10), different handle, Arabic words in it (percent-encoded as browsers send it)
+      [`/products/${encodeURIComponent('cel-10-باور-بانك-10000-مللي-أمبير')}`, `/en/p/${handle}`],
+      ['/collections/all/products/celibery-cel-10-slim', `/en/p/${handle}`],
+      // no product with that model any more: the matching category, from English or Arabic words
+      ['/products/cel-104-power-bank-10000-mah-white', '/en/c/power-banks'],
+      [`/products/${encodeURIComponent('شاحن-سيارة-فائق-السرعة-100-وات')}`, '/en/c/car-essentials'],
+      ['/products/lightning-male-to-usb3-0-female-adapter-otg-cable-card-reader', '/en/c/cables'],
+      ['/products/celibery-luxury-accessory-kit-complete-mobile-essentials-bundle', '/en/bundles'],
+    ];
+    for (const [from, to] of cases) {
+      const r = await get(from);
+      expect(r.status, from).toBe(301);
+      expect(r.headers.location, from).toBe(to);
+    }
+  });
+
   it('an old URL with no live page answers 404 (no soft-404 redirect to the homepage)', async () => {
     for (const p of ['/products/never-existed', '/products/old-draft-product', '/collections/no-such-collection', '/blogs/news/missing-post', '/pages/unknown']) {
       const r = await get(p);

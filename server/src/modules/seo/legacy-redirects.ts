@@ -45,17 +45,57 @@ const FIXED: Record<string, string> = {
 
 type Target = { to: string | null; guess?: string };
 
+/** Model code in an old product handle: "cel-101-anc-…", "celibery-ce-06-50000mah-…", "cel096…" → "cel101", "ce06", "cel096". */
+const MODEL_IN_HANDLE = /(?:^|[^a-z0-9])(cel?)-?(\d{2,4}[a-z]{0,2})(?=[^a-z0-9]|$)/i;
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/**
+ * Category for an old product that is no longer sold, from words in its handle (English or Arabic).
+ * Measured 23 Dec 2026: Google reported old Shopify product URLs as 404 because their handles
+ * (e.g. "cel-104-بنك-طاقة-10000…") differ from the new slugs. Order matters: a "car charger" is a car
+ * essential, a "power bank with cables" is a power bank.
+ */
+const CATEGORY_WORDS: [RegExp, string][] = [
+  [/(?:^|-)(?:kit|bundle|set)(?:-|$)|مجموعة/, '/bundles'], // gift sets and travel kits: the bundles page
+  [/extension|socket|power-?strip/, 'tech-essentials'],
+  [/power-?bank|powerbank|باور|بنك-طاقة|\d{4,5}-?mah/, 'power-banks'],
+  [/(?:^|-)car(?:-|$)|سيار/, 'car-essentials'],
+  [/cable|lightning|لايتنينج|otg|وصلة|كابل/, 'cables'],
+  [/headphone|earphone|earbud|سماع|speaker|مكبر/, 'headphones'],
+  [/charger|adapter|(?:^|-)gan(?:-|$)|شاحن|محول/, 'charging-adapters'],
+  [/mouse|trimmer|shaver|ماكينة|ماوس/, 'tech-essentials'],
+];
+
+async function productTarget(handle: string): Promise<string | null> {
+  if (SLUG.test(handle) && (await Product.exists({ slug: handle, status: 'active' }))) return `/p/${handle}`;
+  const code = MODEL_IN_HANDLE.exec(handle);
+  if (code) {
+    const want = norm(code[1] + code[2]);
+    const products = await Product.find({ status: 'active', model: { $exists: true, $ne: '' } }).select('slug model').lean();
+    const hit = products.find((x) => norm(String(x.model ?? '')) === want);
+    if (hit) return `/p/${hit.slug}`;
+  }
+  const words = CATEGORY_WORDS.find(([re]) => re.test(handle));
+  if (!words) return null;
+  if (words[1].startsWith('/')) return words[1];
+  return (await Category.exists({ slug: words[1], active: { $ne: false } })) ? `/c/${words[1]}` : null;
+}
+
 async function resolve(p: string): Promise<Target> {
   const fixed = FIXED[p];
   if (fixed !== undefined) return { to: fixed };
   // Shopify product URLs: /products/<handle> and /collections/<any>/products/<handle>.
   let m = /^\/(?:collections\/[^/]+\/)?products\/([^/]+)$/.exec(p);
   if (m) {
-    const slug = m[1];
-    if (!SLUG.test(slug)) return { to: null };
-    const guess = `/p/${slug}`;
-    if (!databaseReady()) return { to: null, guess };
-    return { to: (await Product.exists({ slug, status: 'active' })) ? guess : null };
+    let handle = m[1];
+    try {
+      handle = decodeURIComponent(handle);
+    } catch {
+      return { to: null };
+    }
+    if (handle.length > 400) return { to: null };
+    if (!databaseReady()) return SLUG.test(handle) ? { to: null, guess: `/p/${handle}` } : { to: null };
+    return { to: await productTarget(handle) };
   }
   m = /^\/collections\/([^/]+)$/.exec(p);
   if (m) {
