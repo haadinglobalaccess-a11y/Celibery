@@ -71,7 +71,8 @@ export function toPublicProduct(p: LeanProduct, defaultLowStock = 5, { allImages
 export const listCategories = () => cached('categories', loadCategories);
 
 async function loadCategories() {
-  const cats = await Category.find({ active: true }).sort({ sortOrder: 1 }).lean();
+  // The guide and questions are read only by the category page itself (getCategory).
+  const cats = await Category.find({ active: true }).select('-guide -faqs').sort({ sortOrder: 1 }).lean();
   const counts = await Product.aggregate<{ _id: Types.ObjectId; n: number }>([
     { $match: { status: 'active' } },
     { $group: { _id: '$category', n: { $sum: 1 } } },

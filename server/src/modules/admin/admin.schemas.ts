@@ -115,6 +115,11 @@ export const categoryInput = z.object({
   slug,
   name: requiredLocalized,
   description: localizedShort.default({ ar: '', en: '' }),
+  guide: z.object({ ar: text(6000).default(''), en: text(6000).default('') }).default({ ar: '', en: '' }),
+  faqs: z
+    .array(z.object({ question: localizedShort, answer: z.object({ ar: text(1500).default(''), en: text(1500).default('') }) }))
+    .max(12)
+    .default([]),
   image: image.nullable().optional(),
   sortOrder: z.number().int().default(0),
   active: z.boolean().default(true),
