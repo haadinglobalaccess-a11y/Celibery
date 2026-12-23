@@ -131,7 +131,9 @@ describe('server-rendered pages for crawlers', () => {
     await Settings.updateOne({ key: 'store' }, { $unset: { 'commerce.returnWindowDays': 1 } });
     bumpPublicCacheVersion();
     const product = ldOf((await bot(`/en/p/${slug}`)).text)!['@graph'].find((x) => x['@type'] === 'Product')!;
-    expect(product.offers).toMatchObject({ hasMerchantReturnPolicy: { merchantReturnDays: 7 } });
+    expect(product.offers).toMatchObject({
+      hasMerchantReturnPolicy: { merchantReturnDays: 7, returnMethod: 'https://schema.org/ReturnByMail', itemDefectReturnFees: 'https://schema.org/FreeReturn' },
+    });
     expect(product).not.toHaveProperty('category'); // Google reports our own category names as invalid
   });
 
