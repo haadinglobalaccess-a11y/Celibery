@@ -29,6 +29,8 @@ export function Categories() {
         slug: edit!.slug,
         name: edit!.name,
         description: edit!.description ?? blank,
+        guide: edit!.guide ?? blank,
+        faqs: (edit!.faqs ?? []).filter((f) => f.question.ar || f.question.en),
         image: edit!.image?.url ? edit!.image : null,
         sortOrder: Number(edit!.sortOrder ?? 0),
         active: edit!.active ?? true,
@@ -118,6 +120,24 @@ export function Categories() {
               onChange={(url, a) => setEdit({ ...edit, image: url ? { url, alt: edit.name, ...(a ? { mediaId: a._id, variants: a.variants?.map((v) => ({ width: v.width, url: v.url })), width: a.width ?? null, height: a.height ?? null } : {}) } : undefined })}
             />
             <LocInput label="Description" textarea value={edit.description} onChange={(v) => setEdit({ ...edit, description: v })} hint="2–3 sentences about what this category really offers. Shown on the category page and used as its meta description." />
+            <LocInput label="Buying guide (below the products)" textarea value={edit.guide} onChange={(v) => setEdit({ ...edit, guide: v })} hint='Longer help for choosing in this category. One paragraph per line; start a line with "## " for a heading. Only true facts about your products.' />
+            <div className="field span-2">
+              <span className="label">Questions on this category page</span>
+              {(edit.faqs ?? []).map((f, i) => (
+                <div key={i} className="a-card" style={{ padding: 12, marginBottom: 8 }}>
+                  <LocInput label={`Question ${i + 1}`} value={f.question} onChange={(v) => setEdit({ ...edit, faqs: (edit.faqs ?? []).map((x, j) => (j === i ? { ...x, question: v } : x)) })} />
+                  <LocInput label="Answer" textarea value={f.answer} onChange={(v) => setEdit({ ...edit, faqs: (edit.faqs ?? []).map((x, j) => (j === i ? { ...x, answer: v } : x)) })} />
+                  <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEdit({ ...edit, faqs: (edit.faqs ?? []).filter((_, j) => j !== i) })}>
+                    Remove question
+                  </button>
+                </div>
+              ))}
+              {(edit.faqs ?? []).length < 12 ? (
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEdit({ ...edit, faqs: [...(edit.faqs ?? []), { question: { ar: '', en: '' }, answer: { ar: '', en: '' } }] })}>
+                  + Add question
+                </button>
+              ) : null}
+            </div>
             <SeoFields
               title={edit.seo?.title}
               description={edit.seo?.description}

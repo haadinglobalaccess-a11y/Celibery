@@ -9,6 +9,8 @@ export type Category = {
   slug: string;
   name: Localized;
   description?: Localized;
+  guide?: Localized;
+  faqs?: { question: Localized; answer: Localized }[];
   image?: Image;
   filters: string[];
   productCount?: number;

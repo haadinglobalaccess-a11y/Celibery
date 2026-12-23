@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import { CategoryGuide } from '../components/CategoryGuide';
 import { GuideLinks } from '../components/GuideLinks';
 import { ProductCard, ProductGridSkeleton } from '../components/ProductCard';
 import { Crumbs, EmptyState, ErrorState, NotFound } from '../components/ui';
@@ -418,6 +419,7 @@ export default function Shop({ mode, collectionSlug }: { mode: Mode; collectionS
           </section>
         </div>
       </div>
+      {mode === 'category' ? <CategoryGuide category={cat.data?.category} /> : null}
       {mode === 'category' ? <GuideLinks guides={cat.data?.guides} /> : null}
       {drawer ? (
         <>

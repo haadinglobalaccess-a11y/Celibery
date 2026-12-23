@@ -50,6 +50,14 @@ html[lang='ar'] .storefront .cx-display { letter-spacing: 0; line-height: 1.4; }
 .storefront .cx-info > .cx-lead { margin-bottom: 24px; }
 .storefront .cx-guides { padding-block: 40px 8px; }
 .storefront .cx-guides h2 { font-size: clamp(1.4rem, 2.4vw, 2rem); margin-bottom: 20px; }
+.storefront .cx-catguide { padding-block: 48px 8px; display: grid; gap: 32px; max-width: 920px; }
+.storefront .cx-catguide h2 { font-size: clamp(1.25rem, 2.2vw, 1.6rem); margin: 28px 0 10px; }
+.storefront .cx-catguide h2:first-child { margin-top: 0; }
+.storefront .cx-catguide h3 { font-size: 1.05rem; margin: 18px 0 6px; }
+.storefront .cx-catguide p { line-height: 1.75; color: var(--cx-ink-2, #33404a); margin: 0 0 12px; }
+.storefront .cx-catguide__faq details { border-bottom: 1px solid var(--cx-line, #e3e8ec); padding: 14px 0; }
+.storefront .cx-catguide__faq summary { cursor: pointer; font-weight: 600; list-style-position: inside; }
+.storefront .cx-catguide__faq details p { margin-top: 10px; }
 .storefront .cx-guides__text { display: block; margin-top: 8px; font-size: .875rem; color: var(--cx-muted, #5b6670); }
 .storefront .cx-info__card:hover { border-color: var(--accent); }
 .storefront .faq-page__head { padding-block: 32px; }

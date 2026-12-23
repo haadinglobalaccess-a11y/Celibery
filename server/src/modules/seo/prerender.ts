@@ -51,6 +51,15 @@ export const esc = (s: unknown) =>
 const L = (v: Loc, lang: Lang) => (v?.[lang] || v?.[lang === 'ar' ? 'en' : 'ar'] || '').trim();
 /** Stored text may hold light markup (rich text): crawlers get clean sentences. */
 const plain = (s: string) => s.replace(/<[^>]+>/g, ' ').replace(/[*_#>`]/g, '').replace(/[ \t]+/g, ' ').trim();
+/** A category buying guide: blank-line paragraphs, with "## " and "### " lines as headings. */
+const guideHtml = (s: string) =>
+  (s || '')
+    .split(/\r?\n/)
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .map((x) => (x.startsWith('### ') ? `<h3>${esc(plain(x.slice(4)))}</h3>` : x.startsWith('## ') ? `<h2>${esc(plain(x.slice(3)))}</h2>` : `<p>${esc(plain(x))}</p>`))
+    .join('');
+
 const paras = (s: string) =>
   plain(s)
     .split(/\n\s*\n|\r?\n/)
@@ -429,6 +438,11 @@ async function categoryPage(c: Ctx, slug: string): Promise<Built | null> {
   const desc = own || seoCopy.categoryDescription(lang, name, categoryFacts(found.facets as Parameters<typeof categoryFacts>[0]), slug);
   const seo = (cat as { seo?: { title?: Loc; description?: Loc } }).seo;
   const others = c.categories.filter((x) => x.slug !== slug);
+  const guide = L((cat as { guide?: Loc }).guide, lang);
+  const faqs = ((cat as { faqs?: { question?: Loc; answer?: Loc }[] }).faqs ?? []).map((f) => ({ q: L(f.question, lang), a: L(f.answer, lang) })).filter((f) => f.q && f.a);
+  const guideBlock = guide || faqs.length
+    ? `<section>${guideHtml(guide)}${faqs.length ? `<h2>${esc(t.faq)}</h2>${faqs.map((f) => `<h3>${esc(f.q)}</h3>${paras(f.a)}`).join('')}` : ''}</section>`
+    : '';
   return {
     status: 200,
     title: L(seo?.title, lang) || seoCopy.categoryTitle(lang, name, slug),
@@ -438,13 +452,16 @@ async function categoryPage(c: Ctx, slug: string): Promise<Built | null> {
     noindex: items.length === 0,
     // Only the category's own text is page content (the storefront shows it too); the automatic
     // summary is used for the meta description alone.
-    body: `${paras(own)}${productList(items, lang, base)}${guideList(found.guides as Guide[], lang, base)}${others.length ? `<nav aria-label="${esc(t.categories)}"><h2>${esc(t.categories)}</h2><ul>${others.map((x) => `<li><a href="${base}/${lang}/c/${esc(x.slug)}">${esc(L(x.name as Loc, lang))}</a></li>`).join('')}</ul></nav>` : ''}`,
+    body: `${paras(own)}${productList(items, lang, base)}${guideBlock}${guideList(found.guides as Guide[], lang, base)}${others.length ? `<nav aria-label="${esc(t.categories)}"><h2>${esc(t.categories)}</h2><ul>${others.map((x) => `<li><a href="${base}/${lang}/c/${esc(x.slug)}">${esc(L(x.name as Loc, lang))}</a></li>`).join('')}</ul></nav>` : ''}`,
     image: (cat as { image?: { url?: string } }).image?.url || items[0]?.images?.[0]?.url,
     crumbs: [
       { name: t.shop, path: '/shop' },
       { name, path: `/c/${slug}` },
     ],
-    ld: [{ '@type': 'CollectionPage', name, url: `${base}/${lang}/c/${slug}`, ...(desc ? { description: clip(desc, 300) } : {}), mainEntity: itemListLd(items, lang, base, name) }],
+    ld: [
+      { '@type': 'CollectionPage', name, url: `${base}/${lang}/c/${slug}`, ...(desc ? { description: clip(desc, 300) } : {}), mainEntity: itemListLd(items, lang, base, name) },
+      ...(faqs.length ? [{ '@type': 'FAQPage', mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: plain(f.a) } })) }] : []),
+    ],
   };
 }
 
