@@ -360,10 +360,8 @@ function offerPolicyLd(settings: SettingsT, price: number, currency: string) {
       returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
       merchantReturnDays: days,
       // From the published Return Policy: products are collected or dropped off (sent back, not
-      // returned in a shop), and returns of defective, damaged or wrong items are free. The cost of a
-      // change-of-mind return has no fixed amount there, so no general returnFees is claimed.
+      // returned in a shop). Return fees are left out until the store owner decides them (23 Dec 2026).
       returnMethod: 'https://schema.org/ReturnByMail',
-      itemDefectReturnFees: 'https://schema.org/FreeReturn',
     };
   return out;
 }
