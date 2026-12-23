@@ -132,8 +132,9 @@ describe('server-rendered pages for crawlers', () => {
     bumpPublicCacheVersion();
     const product = ldOf((await bot(`/en/p/${slug}`)).text)!['@graph'].find((x) => x['@type'] === 'Product')!;
     expect(product.offers).toMatchObject({
-      hasMerchantReturnPolicy: { merchantReturnDays: 7, returnMethod: 'https://schema.org/ReturnByMail', itemDefectReturnFees: 'https://schema.org/FreeReturn' },
+      hasMerchantReturnPolicy: { merchantReturnDays: 7, returnMethod: 'https://schema.org/ReturnByMail' },
     });
+    expect((product.offers as { hasMerchantReturnPolicy: object }).hasMerchantReturnPolicy).not.toHaveProperty('itemDefectReturnFees'); // fees: owner's decision first
     expect(product).not.toHaveProperty('category'); // Google reports our own category names as invalid
   });
 
