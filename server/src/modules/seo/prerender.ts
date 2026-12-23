@@ -4,6 +4,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { env } from '../../config/env';
 import { databaseReady } from '../../db/connect';
 import { logger } from '../../lib/logger';
+import { cached } from '../../lib/public-cache';
 import { Page, Product, getSettings } from '../../models';
 import { getPublishedPost, listPublishedPosts } from '../blog/blog.service';
 import * as catalog from '../catalog/catalog.service';
@@ -588,7 +589,7 @@ async function faqPage(c: Ctx): Promise<Built> {
   return {
     status: 200,
     title,
-    description: clip(sub || (lang === 'ar' ? 'إجابات عن الطلبات والتوصيل والدفع والضمان والإرجاع لدى سيليبري.' : 'Answers about orders, delivery, payment, warranty and returns at CELIBERY.')),
+    description: clip(sub || (lang === 'ar' ? 'إجابات عن الطلب والتوصيل داخل المملكة العربية السعودية وطرق الدفع والضمان والإرجاع وتتبع الطلب لدى متجر سيليبري.' : 'Answers about ordering, delivery in Saudi Arabia, payment methods, warranty, returns and order tracking at the CELIBERY store.')),
     h1: title,
     body: `${sub ? `<p>${esc(sub)}</p>` : ''}${items.map((f) => `<section><h2>${esc(L(f.question, lang))}</h2>${paras(L(f.answer, lang))}</section>`).join('')}`,
     crumbs: [{ name: title, path: '/faq' }],
@@ -922,14 +923,33 @@ export function prerender(clientDir?: string) {
     try {
       // Database not connected: never make a crawler (or anyone) wait — serve the plain storefront.
       if (!databaseReady()) throw new Error('database not ready');
-      const [template, page, pages, categories] = await Promise.all([
-        loadTemplate(clientDir),
-        buildPage(lang, rest, base),
-        Page.find({ status: 'approved' }).select('slug title').sort({ slug: 1 }).lean(),
-        catalog.listCategories(),
-      ]);
-      const { header, footer } = chrome({ lang, base, categories }, pages as unknown as { slug: string; title: Loc }[], rest);
-      const html = renderHtml(template, page, { lang, rest, base, header, footer, query: pageQuery(rest, req.query.page) });
+      const query = pageQuery(rest, req.query.page);
+      const render = async () => {
+        const [template, page, pages, categories] = await Promise.all([
+          loadTemplate(clientDir),
+          buildPage(lang, rest, base),
+          Page.find({ status: 'approved' }).select('slug title').sort({ slug: 1 }).lean(),
+          catalog.listCategories(),
+        ]);
+        const { header, footer } = chrome({ lang, base, categories }, pages as unknown as { slug: string; title: Loc }[], rest);
+        return { status: page.status, noindex: Boolean(page.noindex), html: renderHtml(template, page, { lang, rest, base, header, footer, query }) };
+      };
+      // Rendered pages are kept in the public cache, which every admin change clears, so Googlebot gets
+      // the same page in a fraction of the time (measured 23 Dec 2026: 0.7-1.3 s to first byte for
+      // crawlers vs 0.5 s for people). Only found pages are kept: any mistyped address would otherwise
+      // take a cache slot.
+      let page: Awaited<ReturnType<typeof render>>;
+      try {
+        page = await cached(`prerender:${lang}:${rest}:${query}`, async () => {
+          const out = await render();
+          if (out.status !== 200) throw new NotCached(out);
+          return out;
+        });
+      } catch (e) {
+        if (!(e instanceof NotCached)) throw e;
+        page = e.page;
+      }
+      const html = page.html;
       res.status(page.status);
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Cache-Control', page.status === 200 ? 'public, max-age=0, s-maxage=600, stale-while-revalidate=86400' : 'public, max-age=0, s-maxage=60');
@@ -943,6 +963,13 @@ export function prerender(clientDir?: string) {
       return res.send(await loadTemplate(clientDir));
     }
   };
+}
+
+/** A rendered page that must not be cached (not found, gone): carried out of `cached()` to be sent as is. */
+class NotCached extends Error {
+  constructor(readonly page: { status: number; noindex: boolean; html: string }) {
+    super('not cached');
+  }
 }
 
 /** Test hook. */
