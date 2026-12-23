@@ -354,7 +354,17 @@ function offerPolicyLd(settings: SettingsT, price: number, currency: string) {
   const days = Number(c.returnWindowDays ?? 7); // same default as the returns policy page and the return rules
   if (c.returnsEnabled === false) out.hasMerchantReturnPolicy = { '@type': 'MerchantReturnPolicy', applicableCountry: 'SA', returnPolicyCategory: 'https://schema.org/MerchantReturnNotPermitted' };
   else if (days > 0)
-    out.hasMerchantReturnPolicy = { '@type': 'MerchantReturnPolicy', applicableCountry: 'SA', returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow', merchantReturnDays: days };
+    out.hasMerchantReturnPolicy = {
+      '@type': 'MerchantReturnPolicy',
+      applicableCountry: 'SA',
+      returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+      merchantReturnDays: days,
+      // From the published Return Policy: products are collected or dropped off (sent back, not
+      // returned in a shop), and returns of defective, damaged or wrong items are free. The cost of a
+      // change-of-mind return has no fixed amount there, so no general returnFees is claimed.
+      returnMethod: 'https://schema.org/ReturnByMail',
+      itemDefectReturnFees: 'https://schema.org/FreeReturn',
+    };
   return out;
 }
 
