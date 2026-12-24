@@ -74,15 +74,23 @@ export function heroPreloadTags(home: Awaited<ReturnType<typeof homePayload>>, l
   return tag(s.mobileImage, mSet, '100vw', '(max-width: 639px)') + tag(dHref, dSet, '100vw', '(min-width: 640px)');
 }
 
-/** The app page with the hero preload added; the plain page when anything goes wrong. */
+/**
+ * The /api/home payload as a JSON data block (not run as script, so the Content Security Policy
+ * allows it). The storefront reads it on the first visit instead of waiting for the API after its
+ * JavaScript has loaded (hooks.ts → useCached). "<" is escaped so stored text cannot close the tag.
+ */
+export function homeDataTag(home: unknown): string {
+  return `<script type="application/json" id="celibery-home-data">${JSON.stringify(home).replace(/</g, '\\u003c')}</script>`;
+}
+
+/** The app page with the hero preload and the homepage data added; the plain page when anything goes wrong. */
 export async function homeShell(indexHtml: string, lang: 'ar' | 'en'): Promise<string> {
   try {
     // A cold homepage cache can take seconds (lib/public-cache.ts); the page never waits for it.
     const home = await Promise.race([homePayload(), new Promise<null>((r) => setTimeout(() => r(null), 400).unref?.())]);
     if (!home) return indexHtml;
     const tags = heroPreloadTags(home, lang);
-    if (!tags) return indexHtml;
-    return indexHtml.replace('</head>', `${tags}\n</head>`);
+    return indexHtml.replace('</head>', `${tags ? `${tags}\n` : ''}${homeDataTag(home)}\n</head>`);
   } catch {
     return indexHtml;
   }

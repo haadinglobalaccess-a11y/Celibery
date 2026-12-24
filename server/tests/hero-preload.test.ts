@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { heroPreloadTags } from '../src/modules/seo/hero-preload';
+import { heroPreloadTags, homeDataTag } from '../src/modules/seo/hero-preload';
 
 type Home = Parameters<typeof heroPreloadTags>[0];
 const home = (hero: Record<string, unknown>) => ({ hero: { sortOrder: -1, videoUrl: '', mobileVideoUrl: '', posterUrl: '', mobilePosterUrl: '', banners: [], ...hero } }) as unknown as Home;
@@ -29,5 +29,13 @@ describe('homepage hero preload', () => {
 
   it('adds nothing when there is no hero image', () => {
     expect(heroPreloadTags(home({}), 'ar')).toBe('');
+  });
+
+  it('puts the homepage data in the page as JSON the browser does not run, with "<" escaped', () => {
+    const tag = homeDataTag({ hero: { title: '</script><script>alert(1)</script>' } });
+    expect(tag.startsWith('<script type="application/json" id="celibery-home-data">')).toBe(true);
+    expect(tag.match(/<\/script>/g)).toHaveLength(1);
+    const json = tag.slice(tag.indexOf('>') + 1, tag.lastIndexOf('</script>'));
+    expect(JSON.parse(json)).toEqual({ hero: { title: '</script><script>alert(1)</script>' } });
   });
 });

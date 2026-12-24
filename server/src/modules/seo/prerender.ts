@@ -12,6 +12,7 @@ import { publicFaqPage } from '../faq/faq.service';
 import { policyVars, renderPolicyText } from '../catalog/policy-vars';
 import { isBot } from './bots';
 import { TITLE_SUFFIX, categoryFacts, clipText, sarText, seoCopy } from './copy';
+import { type InfoCommerce, infoFacts, infoTitle } from './info-copy';
 
 /**
  * Server-rendered pages for crawlers (SEO, AEO, GEO).
@@ -50,7 +51,7 @@ export const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const L = (v: Loc, lang: Lang) => (v?.[lang] || v?.[lang === 'ar' ? 'en' : 'ar'] || '').trim();
 /** Stored text may hold light markup (rich text): crawlers get clean sentences. */
-const plain = (s: string) => s.replace(/<[^>]+>/g, ' ').replace(/[*_#>`]/g, '').replace(/[ \t]+/g, ' ').trim();
+const plain = (s: string) => s.replace(/<[^>]+>/g, ' ').replace(/\[([^\]\n]{1,200})\]\([^)\s]{1,1000}\)/g, '$1').replace(/[*_#>`]/g, '').replace(/[ \t]+/g, ' ').trim();
 /** A category buying guide: blank-line paragraphs, with "## " and "### " lines as headings. */
 const guideHtml = (s: string) =>
   (s || '')
@@ -126,9 +127,21 @@ export function policyHtml(md: string, base: string) {
   flushPara();
   return out.join('');
 }
-/** Storefront rich text (paragraphs, "### " sub-headings, "- " lists, **bold**) as HTML for crawlers. */
-export function richHtml(s: string) {
-  const inline = (x: string) => esc(x).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+/**
+ * Storefront rich text (paragraphs, "### " sub-headings, "- " lists, **bold**) as HTML for crawlers.
+ * With `base` (blog articles), [label](link) becomes a link for same-site paths and https URLs, as on
+ * the storefront (components/RichText.tsx); other links stay as their label.
+ */
+export function richHtml(s: string, base?: string) {
+  const SAFE = /^https:\/\/[^\s/\\]+(?:[/?#][^\s]*)?$|^\/(?![/\\])[^\s]*$/i;
+  const inline = (x: string) => {
+    const html = esc(x).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    return html.replace(/\[([^\]\n]{1,200})\]\(([^)\s]{1,1000})\)/g, (_m, label: string, url: string) => {
+      const raw = url.replace(/&amp;/g, '&');
+      if (base === undefined || !SAFE.test(raw)) return label;
+      return `<a href="${esc(raw.startsWith('/') ? base + raw : raw)}">${label}</a>`;
+    });
+  };
   const out: string[] = [];
   const blocks = s
     .replace(/<[^>]+>/g, ' ')
@@ -694,12 +707,20 @@ function infoPage(c: Ctx, kind: 'about' | 'contact' | 'support'): Built {
   ].join('');
   const story = L((settings?.homepage as { brandStory?: Loc } | undefined)?.brandStory, lang) || L(b?.description as Loc, lang) || t.story;
   const title = kind === 'about' ? t.about : kind === 'contact' ? t.contact : t.supportTitle;
+  const facts = kind === 'support' ? null : infoFacts(lang, kind, settings?.commerce as InfoCommerce);
+  const offer =
+    !facts
+      ? ''
+      : kind === 'about'
+      ? `<section><h2>${esc(facts.heading)}</h2><ul>${c.categories.map((x) => `<li><a href="${base}/${lang}/c/${esc(x.slug)}">${esc(L(x.name as Loc, lang))}</a></li>`).join('')}</ul><ul>${facts.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>`
+      : `<section><h2>${esc(facts.heading)}</h2><ul>${facts.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>`;
   // The same content people see on these pages (client CustomerInfo.tsx): text, contacts, help links.
   const body = [
     kind === 'about' ? paras(story) : `<p>${esc(kind === 'contact' ? t.contactIntro : t.supportIntro)}</p>${contact ? `<ul>${contact}</ul>` : ''}`,
+    offer,
     `<ul><li><a href="${base}/${lang}/faq">${esc(t.faqTitle)}</a></li><li><a href="${base}/${lang}/track">${esc(t.track)}</a></li><li><a href="${base}/${lang}/contact">${esc(t.contact)}</a></li></ul>`,
   ].join('');
-  return { status: 200, title, description: clip(kind === 'about' ? story : kind === 'contact' ? t.contactDesc : t.supportDesc), h1: title, body, crumbs: [{ name: title, path: `/${kind}` }], ld: [{ '@type': kind === 'about' ? 'AboutPage' : kind === 'contact' ? 'ContactPage' : 'WebPage', name: title }] };
+  return { status: 200, title: kind === 'support' ? title : infoTitle(lang, kind), fullTitle: kind !== 'support', description: clip(kind === 'about' ? story : kind === 'contact' ? t.contactDesc : t.supportDesc), h1: title, body, crumbs: [{ name: title, path: `/${kind}` }], ld: [{ '@type': kind === 'about' ? 'AboutPage' : kind === 'contact' ? 'ContactPage' : 'WebPage', name: title }] };
 }
 
 type BlogCard = { slug: string; title?: Loc; excerpt?: Loc; coverImage?: { url?: string } | null; publishedAt?: Date | string | null; updatedAt?: Date | string | null };
@@ -758,7 +779,7 @@ async function blogPostPage(c: Ctx, slug: string): Promise<Built | null> {
     p.publishedAt ? `<p><time datetime="${new Date(p.publishedAt).toISOString()}">${esc(dateText(p.publishedAt, lang))}</time> · ${esc(p.author || 'CELIBERY')}</p>` : '',
     cover ? `<img src="${esc(cover)}" alt="${esc(L(p.coverImage?.alt, lang) || title)}" width="1600" height="900">` : '',
     excerpt ? `<p><strong>${esc(excerpt)}</strong></p>` : '',
-    `<article>${richHtml(bodyText)}</article>`,
+    `<article>${richHtml(bodyText, base)}</article>`,
     p.products?.length ? `<section><h2>${esc(t.productsInArticle)}</h2>${productList(p.products, lang, base)}</section>` : '',
     p.more?.length ? `<section><h2>${esc(t.moreArticles)}</h2><ul>${p.more.map((m) => `<li><a href="${base}/${lang}/blog/${esc(m.slug)}">${esc(L(m.title, lang))}</a></li>`).join('')}</ul></section>` : '',
     `<p><a href="${base}/${lang}/blog">${esc(t.blogTitle)}</a></p>`,
