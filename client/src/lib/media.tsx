@@ -59,7 +59,7 @@ export function stillImage(url: string | undefined | null): string | undefined {
 
 /** srcset for uploaded images with responsive variants; undefined for plain URL images. */
 /** Widths requested from Cloudinary for images stored as a single original (no recorded variants). */
-const CLOUDINARY_WIDTHS = [160, 480, 800, 1200];
+const CLOUDINARY_WIDTHS = [160, 480, 640, 800, 1200];
 const CLOUDINARY_UPLOAD = /^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(.+)$/;
 
 /**

@@ -117,7 +117,7 @@ export function BlogPost() {
         ) : null}
         {/* The direct answer first (what AI search quotes), then the full article. */}
         {excerpt ? <p className="cx-article__answer">{excerpt}</p> : null}
-        <RichText className="cx-article__body" text={L(data.body, lang)} />
+        <RichText className="cx-article__body" text={L(data.body, lang)} links />
       </div>
       {data.products?.length ? (
         <section className="cx-pdp__section cx-article__products">

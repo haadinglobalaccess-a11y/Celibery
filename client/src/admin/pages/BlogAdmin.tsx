@@ -171,7 +171,7 @@ export function BlogAdmin() {
             <LocInput label="Summary — the direct answer in 1–2 sentences (list card, Google and AI search)" textarea value={edit.excerpt} onChange={(v) => setEdit({ ...edit, excerpt: v })} />
             <div className="field span-2">
               <span className="label">Article</span>
-              <span className="hint">Blank line = new paragraph · “### ” sub-heading · “- ” list item · **bold**</span>
+              <span className="hint">Blank line = new paragraph · “### ” sub-heading · “- ” list item · **bold** · [link text](/ar/c/power-banks)</span>
               <div className="loc-pair">
                 <label>
                   <span className="tag">العربية</span>

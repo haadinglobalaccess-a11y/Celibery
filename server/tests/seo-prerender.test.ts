@@ -77,6 +77,18 @@ describe('server-rendered pages for crawlers', () => {
     expect((await bot('/en/contact')).text).toContain('Include your order number');
   });
 
+  it('about and contact pages: full Saudi titles and a section built from the store settings', async () => {
+    const about = (await bot('/ar/about')).text;
+    expect(about).toContain('<title>عن سيليبري | شواحن وباور بانك وإكسسوارات في السعودية</title>');
+    expect(about).toContain('<h2>ماذا نقدم</h2>');
+    expect(about).toMatch(/href="[^"]+\/ar\/c\/power-banks"/);
+    expect(about).toContain('خدمة عملاء باللغتين العربية والإنجليزية');
+    const contact = (await bot('/en/contact')).text;
+    expect(contact).toContain('<title>Contact CELIBERY | Customer Service in Saudi Arabia</title>');
+    expect(contact).toContain('<h2>What we can help with</h2>');
+    expect((await bot('/en/support')).text).toContain('<title>How can we help? | CELIBERY</title>');
+  });
+
   it('product page: one H1, title, description, canonical, hreflang, Open Graph and Product + Breadcrumb JSON-LD', async () => {
     const r = await bot(`/en/p/${slug}`);
     expect(r.status).toBe(200);

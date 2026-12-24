@@ -6,6 +6,7 @@ import { L } from '../lib/format';
 import { useCached } from '../lib/hooks';
 import { responsiveImg } from '../lib/media';
 import { RichText } from '../components/RichText';
+import { infoFacts, infoTitle } from '../lib/infoCopy';
 import { useSeo } from '../lib/useSeo';
 import type { HomeData } from '../lib/types';
 import { useSettings } from '../state/settings';
@@ -24,10 +25,11 @@ export default function CustomerInfo({ mode }: { mode: 'about' | 'support' | 'co
       : mode === 'contact'
         ? text('Contact CELIBERY International customer service in Saudi Arabia by email, phone or WhatsApp.', 'تواصل مع خدمة عملاء سيليبري إنترناشونال في السعودية عبر البريد الإلكتروني أو الهاتف أو واتساب.')
         : text('CELIBERY support: order tracking, delivery, payment, warranty and returns, and how to reach our team.', 'دعم سيليبري: تتبع الطلب والتوصيل والدفع والضمان والإرجاع وطرق التواصل مع فريقنا.');
-  useSeo(title, description);
+  useSeo(mode === 'support' ? title : infoTitle(lang, mode), description, { fullTitle: mode !== 'support' });
   if (error && mode === 'about') return <ErrorState onRetry={() => window.location.reload()} />;
   if (!settings || (mode === 'about' && !home)) return <Spinner />;
   const business = settings.business;
+  const facts = mode === 'support' ? null : infoFacts(lang, mode, settings.commerce);
   const contacts = [
     ...(business?.email ? [{ label: text('Email', 'البريد الإلكتروني'), value: business.email, href: `mailto:${business.email}` }] : []),
     ...(business?.phone ? [{ label: text('Phone', 'الهاتف'), value: business.phone, href: `tel:${business.phone}` }] : []),
@@ -53,6 +55,13 @@ export default function CustomerInfo({ mode }: { mode: 'about' | 'support' | 'co
         <span className="cx-eyebrow">{contact.label}</span><strong dir="ltr">{contact.value}</strong>
       </a>)}
     </div> : null}
+    {facts ? <section className="cx-info__offer">
+      <h2>{facts.heading}</h2>
+      {mode === 'about' && home?.categories?.length ? <ul className="cx-info__cats">
+        {home.categories.map(c => <li key={c.slug}><Link to={p(`/c/${c.slug}`)}>{L(c.name, lang)}</Link></li>)}
+      </ul> : null}
+      <ul>{facts.items.map(x => <li key={x}>{x}</li>)}</ul>
+    </section> : null}
     <nav className="cx-info__links" aria-label={t.footer.help}>
       {[
         [p('/faq'), text('Frequently asked questions', 'الأسئلة الشائعة')],

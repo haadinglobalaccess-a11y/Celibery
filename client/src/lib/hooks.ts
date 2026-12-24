@@ -61,6 +61,28 @@ export function cachedGet<T>(path: string): Promise<T> {
   }
   return cache.get(path) as Promise<T>;
 }
+/**
+ * Payloads the server put in the page as JSON data blocks (server/src/modules/seo/hero-preload.ts):
+ * the first visit renders the homepage without waiting for /api/home after the JavaScript loads.
+ * Read once, at start; later navigations fetch as usual.
+ */
+const INLINE: Record<string, string> = { '/api/home': 'celibery-home-data' };
+const inlineData = new Map<string, { data: unknown; json: string }>();
+if (typeof document !== 'undefined') {
+  for (const [path, id] of Object.entries(INLINE)) {
+    const el = document.getElementById(id);
+    if (!el?.textContent) continue;
+    try {
+      const data = JSON.parse(el.textContent) as unknown;
+      inlineData.set(path, { data, json: JSON.stringify(data) });
+      cache.set(path, Promise.resolve(data));
+    } catch {
+      /* a damaged block: the page loads the data from the API instead */
+    }
+    el.remove();
+  }
+}
+
 export function invalidateCache(path?: string) {
   if (path) cache.delete(path);
   else cache.clear();
@@ -96,7 +118,7 @@ function writePayloadSnapshot(key: string, json: string) {
 export function useCached<T>(path: string, opts: { snapshot?: string } = {}) {
   const snapKey = opts.snapshot;
   // Read once per mount: the snapshot's text is kept to compare with the fresh payload.
-  const [initial] = useState(() => (snapKey ? readPayloadSnapshot<T>(snapKey) : null));
+  const [initial] = useState(() => (inlineData.get(path) as { data: T; json: string } | undefined) ?? (snapKey ? readPayloadSnapshot<T>(snapKey) : null));
   const [data, setData] = useState<T | null>(initial?.data ?? null);
   const [error, setError] = useState<ApiError | null>(null);
   useEffect(() => {
