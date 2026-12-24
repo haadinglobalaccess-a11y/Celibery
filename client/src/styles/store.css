@@ -1275,6 +1275,11 @@ html[dir='rtl'] .chevron-fwd {
   color: #0A66C2;
 }
 
+/* WhatsApp green on the dark footer and on the white hover */
+.footer.cx-footer .footer__social .footer__wa svg {
+  color: #25d366;
+}
+
 /* Preserve brand colors during hover */
 .footer__social a[href*="instagram.com"]:hover { color: #E1306C; }
 .footer__social a[href*="tiktok.com"]:hover { color: #ffffff; }

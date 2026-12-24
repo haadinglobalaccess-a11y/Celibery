@@ -4,7 +4,7 @@ import type { Lang } from '../lib/types';
 import { useMoney } from '../state/currency';
 import { useSettings, whatsappLink } from '../state/settings';
 import '../styles/productBuy.css';
-import { Icon } from './Icon';
+import { Icon, WhatsAppGlyph } from './Icon';
 
 /**
  * Product-page purchase helpers under "Add to cart": what the order costs to receive and how it can
@@ -109,7 +109,7 @@ export function ProductBuyMore({ available, onAdd, name, sku, qty }: { available
           ) : null}
           {wa ? (
             <a className="cx-btn cx-buy-more__wa" href={wa} target="_blank" rel="noopener noreferrer" data-testid="order-whatsapp">
-              <Icon name="chat" />
+              <WhatsAppGlyph size={22} className="wa-glyph" />
               {c.whatsapp}
             </a>
           ) : null}

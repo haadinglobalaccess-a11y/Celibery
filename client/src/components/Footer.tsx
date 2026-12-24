@@ -6,7 +6,7 @@ import { useCached } from '../lib/hooks';
 import type { HomeData } from '../lib/types';
 import { useSettings, whatsappLink } from '../state/settings';
 import { storeCopy } from '../storefront/copy';
-import { Icon } from './Icon';
+import { Icon, WhatsAppGlyph } from './Icon';
 import { Logo } from './Logo';
 import { PayLogos } from './ui';
 
@@ -130,21 +130,6 @@ export function Footer() {
             {L(b?.name, lang) ? <p className="cx-foot__name">{L(b?.name, lang)}</p> : null}
             {L(b?.address, lang) ? <p className="cx-foot__address">{L(b?.address, lang)}</p> : null}
             <ul className="cx-foot__contact">
-              {wa ? (
-                <li>
-                  <a href={wa} target="_blank" rel="noopener noreferrer">
-                    <Icon name="chat" />
-                    <span>
-                      {t.common.whatsapp}: <span className="ltr">+{b?.whatsappNumber.replace(/\D/g, '')}</span>
-                    </span>
-                  </a>
-                </li>
-              ) : (
-                <li>
-                  <Icon name="chat" />
-                  <span>{t.common.whatsappMissing}</span>
-                </li>
-              )}
               {b?.email ? (
                 <li>
                   <a href={`mailto:${b.email}`}>
@@ -170,8 +155,13 @@ export function Footer() {
                 </li>
               ) : null}
             </ul>
-            {social.length ? (
+            {social.length || wa ? (
               <div className="footer__social cx-foot__social" aria-label={t.a11y.social}>
+                {wa ? (
+                  <a className="footer__wa" href={wa} target="_blank" rel="noopener noreferrer" aria-label={t.common.whatsapp} title="WhatsApp">
+                    <WhatsAppGlyph size={22} />
+                  </a>
+                ) : null}
                 {social.map(([k, v]) => {
                   const platform = k.toLowerCase();
                   const label = socialLabels[platform];
@@ -271,9 +261,7 @@ export function WhatsAppFab({ raised = false }: { raised?: boolean }) {
   if (!link) return null; // only shown once the client's real number is configured (Q34)
   return (
     <a className={`wa-fab ${raised ? 'wa-fab--raised' : ''}`} href={link} target="_blank" rel="noopener noreferrer" aria-label={t.common.whatsapp}>
-      <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true">
-        <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm4.5 12.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.7a2.7 2.7 0 0 0 1.8-1.3c.2-.6.2-1.1.1-1.3 0-.1-.2-.2-.4-.3Z" />
-      </svg>
+      <WhatsAppGlyph size={32} />
     </a>
   );
 }

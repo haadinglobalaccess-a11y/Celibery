@@ -539,7 +539,6 @@ const ar = {
     required: 'مطلوب',
     draftPolicy: 'هذه مسودة بانتظار الاعتماد القانوني.',
     whatsapp: 'تواصل عبر واتساب',
-    whatsappMissing: 'رقم واتساب سيُضاف قريباً',
     sar: 'ر.س',
   },
   returns: {
@@ -1076,7 +1075,6 @@ const en: Dict = {
     required: 'Required',
     draftPolicy: 'This is a draft pending legal approval.',
     whatsapp: 'Chat on WhatsApp',
-    whatsappMissing: 'WhatsApp number coming soon',
     sar: 'SAR',
   },
   returns: {

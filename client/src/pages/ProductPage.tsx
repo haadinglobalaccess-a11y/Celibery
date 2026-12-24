@@ -4,7 +4,7 @@ import { Icon } from '../components/Icon';
 import { ProductBuyMore, ProductPerks } from '../components/ProductBuyExtras';
 import { ProductCard, ProductImage } from '../components/ProductCard';
 import { ProductReviews, Stars } from '../components/ProductReviews';
-import { BuyTogether, DesktopBuyBar, productFacts, ProductStory } from '../components/ProductSalesExtras';
+import { BuyTogether, DesktopBuyBar, productFacts, ProductStory, useRelatedFill } from '../components/ProductSalesExtras';
 import { ProductTrust } from '../components/ProductTrust';
 import { RestockForm } from '../components/RestockForm';
 import { GuideLinks } from '../components/GuideLinks';
@@ -47,6 +47,7 @@ export default function ProductPage() {
     return () => clearTimeout(id);
   }, [justAdded]);
 
+  const fill = useRelatedFill(data, typeof data?.category === 'object' ? data.category?.slug : undefined);
   const name = data ? L(data.name, lang) : '';
   const seoDescription =
     L(data?.seo?.description, lang) ||
@@ -102,6 +103,7 @@ export default function ProductPage() {
   const c = storeCopy(lang);
   const { rows: specRows, highlights } = productFacts(data, lang, { capacity: t.shop.capacity, power: t.shop.power, connector: t.shop.connector, color: t.shop.color });
   const rated = settings?.reviewsEnabled && data.reviews?.count ? data.reviews : null;
+  const related = [...data.related, ...fill].slice(0, Math.max(4, data.related.length));
   const reviews = settings?.reviewsEnabled && data.reviews && slug ? <ProductReviews slug={slug} summary={data.reviews} /> : null;
 
   return (
@@ -288,14 +290,14 @@ export default function ProductPage() {
           </div>
         </section>
       ) : null}
-      {data.related.length ? (
+      {related.length ? (
         <section className="cx-pdp__section cx-pdp__more">
           <div className="container">
             <div className="cx-head">
               <h2 className="cx-display">{t.product.related}</h2>
             </div>
             <ProductRail label={t.product.related}>
-              {data.related.map((r, i) => (
+              {related.map((r, i) => (
                 <ProductCard key={r._id} product={r} categorySlug={category?.slug} index={i} sizes="(max-width: 639px) 74vw, (max-width: 1023px) 42vw, 25vw" />
               ))}
             </ProductRail>

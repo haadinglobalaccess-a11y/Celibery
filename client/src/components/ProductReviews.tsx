@@ -87,7 +87,7 @@ export function ProductReviews({ slug, summary }: { slug: string; summary: Summa
   };
 
   return (
-    <section className="cx-pdp__section cx-reviews" aria-labelledby="cx-reviews-title" data-testid="product-reviews">
+    <section className={`cx-pdp__section cx-reviews ${summary.count ? '' : 'cx-reviews--empty'}`} aria-labelledby="cx-reviews-title" data-testid="product-reviews">
       <div className="container cx-split">
         <div>
           <span className="cx-eyebrow">{t.product.reviews}</span>
