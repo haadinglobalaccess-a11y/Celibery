@@ -44,6 +44,7 @@ test.describe.serial('Product gallery with videos', () => {
     expect(r.status()).toBe(201);
     id = (await r.json()).data._id;
 
+    await page.setViewportSize({ width: 1000, height: 900 }); // narrow enough that seven thumbnails need the arrows
     await page.goto(`/en/p/${slug}`);
     const main = page.locator('.cx-pdp .gallery__main');
     const thumbs = page.locator('.cx-pdp .gallery__thumbs button');
