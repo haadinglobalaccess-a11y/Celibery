@@ -3,14 +3,14 @@ import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { ProductBuyMore, ProductPerks } from '../components/ProductBuyExtras';
 import { ProductCard, ProductImage } from '../components/ProductCard';
-import { ProductReviews } from '../components/ProductReviews';
+import { ProductReviews, Stars } from '../components/ProductReviews';
+import { DesktopBuyBar, ProductPairs, productFacts, ProductStory } from '../components/ProductSalesExtras';
 import { ProductTrust } from '../components/ProductTrust';
 import { RestockForm } from '../components/RestockForm';
 import { GuideLinks } from '../components/GuideLinks';
-import { RichText } from '../components/RichText';
 import { Crumbs, ErrorState, NotFound, Price, ProductName, Quantity, Spinner } from '../components/ui';
 import { useI18n } from '../i18n/I18n';
-import { colourName, connectorLabel, formatDate, formatInt, L, listSep } from '../lib/format';
+import { formatDate, L } from '../lib/format';
 import { useApi } from '../lib/hooks';
 import { absoluteUrl, useSeo } from '../lib/useSeo';
 import { seoCopy } from '../lib/seoCopy';
@@ -37,6 +37,7 @@ export default function ProductPage() {
   const [qty, setQty] = useState(1);
   const [justAdded, setJustAdded] = useState(false);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const buyRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     setQty(1);
   }, [slug]);
@@ -98,14 +99,10 @@ export default function ProductPage() {
     flyToCart(stageRef.current);
   };
   const inWish = wish.has(data._id);
-  const attrs: [string, string][] = [];
-  if (data.attributes?.capacityMah) attrs.push([t.shop.capacity, formatInt(data.attributes.capacityMah, lang)]);
-  if (data.attributes?.powerW) attrs.push([t.shop.power, `${data.attributes.powerW}W`]);
-  if (data.attributes?.connectors?.length) attrs.push([t.shop.connector, data.attributes.connectors.map((c) => connectorLabel(c, lang)).join(listSep(lang))]);
-  if (data.attributes?.color) attrs.push([t.shop.color, colourName(data.attributes.color.name, lang, data.attributes.color.key)]);
-
   const c = storeCopy(lang);
-  const specRows: [string, string][] = [...attrs, ...data.specs.map((s) => [L(s.label, lang), L(s.value, lang)] as [string, string])];
+  const { rows: specRows, highlights } = productFacts(data, lang, { capacity: t.shop.capacity, power: t.shop.power, connector: t.shop.connector, color: t.shop.color });
+  const rated = settings?.reviewsEnabled && data.reviews?.count ? data.reviews : null;
+  const reviews = settings?.reviewsEnabled && data.reviews && slug ? <ProductReviews slug={slug} summary={data.reviews} /> : null;
 
   return (
     <div className="has-sticky-buy cx-pdp">
@@ -141,11 +138,18 @@ export default function ProductPage() {
               <h1 className="cx-pdp__title">
                 <ProductName text={name} />
               </h1>
+              {rated ? (
+                <a href="#cx-reviews-title" className="cx-pdp__rating" data-testid="product-rating">
+                  <Stars value={rated.average} label={t.reviews.average(rated.average.toFixed(1))} />
+                  <strong className="ltr">{rated.average.toFixed(1)}</strong>
+                  <span>{t.reviews.count(rated.count)}</span>
+                </a>
+              ) : null}
               {L(data.shortDescription, lang) ? <p className="cx-pdp__lead">{L(data.shortDescription, lang)}</p> : null}
               {/* The product's own key numbers, readable at a glance before the price. */}
-              {attrs.length ? (
+              {highlights.length ? (
                 <ul className="cx-highlights" data-testid="product-highlights">
-                  {attrs.slice(0, 4).map(([k, v]) => (
+                  {highlights.map(([k, v]) => (
                     <li key={k}>
                       <strong>
                         <bdi>{v}</bdi>
@@ -207,7 +211,7 @@ export default function ProductPage() {
                   </div>
                 ) : null}
 
-                <div className="pdp__buy cx-buy">
+                <div ref={buyRef} className="pdp__buy cx-buy">
                   <Quantity label={t.product.quantity} value={qty} onChange={setQty} max={maxQ} />
                   <button className={`cx-btn cx-btn--solid cx-buy__add ${justAdded ? 'is-added' : ''}`} disabled={!data.available} onClick={add} data-testid="add-to-cart">
                     {justAdded ? <Icon name="check" className="icon" /> : <Icon name="bag" className="icon" />}
@@ -223,6 +227,7 @@ export default function ProductPage() {
                 {/* Admin-managed trust benefits (warranty, returns, delivery, support) */}
                 <ProductTrust />
               </div>
+              <ProductPairs key={data._id} product={data} category={category?.slug} />
             </div>
           </div>
         </div>
@@ -230,22 +235,6 @@ export default function ProductPage() {
 
       {/* Below-the-fold product story: animated by the theatre; the purchase area above is never hidden. */}
       <TheatreStage>
-      {attrs.length ? (
-        <section className="cx-facts is-dark" aria-label={c.keyFacts}>
-          <div className="container">
-            <span className="cx-eyebrow" data-fx="rise">{c.keyFacts}</span>
-            <dl className="cx-facts__grid" data-fx="stagger">
-              {attrs.map(([k, v]) => (
-                <div key={k} className="cx-facts__item">
-                  <dt>{k}</dt>
-                  <dd>{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </section>
-      ) : null}
-
       {L(data.description, lang) ? (
         <section className="cx-pdp__section cx-overview">
           <div className="container cx-split">
@@ -256,7 +245,7 @@ export default function ProductPage() {
             {/* Shown open: the description is what customers (and search engines) read before buying;
                 the section heading already names it, so there is no second "Description" toggle. */}
             <div className="cx-overview__text cx-detail cx-detail--open" data-fx="rise">
-              <RichText text={L(data.description, lang)} />
+              <ProductStory text={L(data.description, lang)} />
             </div>
           </div>
         </section>
@@ -311,7 +300,7 @@ export default function ProductPage() {
         </section>
       ) : null}
 
-      {settings?.reviewsEnabled && data.reviews && slug ? <ProductReviews slug={slug} summary={data.reviews} /> : null}
+      {rated ? reviews : null}
 
       <GuideLinks guides={data.guides} />
       {data.bundles.length ? (
@@ -343,7 +332,21 @@ export default function ProductPage() {
         </section>
       ) : null}
 
+      {/* Nothing to read yet: the invitation to review comes after the products. */}
+      {rated ? null : reviews}
       </TheatreStage>
+
+      <DesktopBuyBar key={data._id} watch={buyRef}>
+        <span className="cx-buybar__img">
+          <ProductImage src={productImages[0].url} image={productImages[0]} alt="" category={category?.slug} sizes="52px" />
+        </span>
+        <span className="cx-buybar__name">{name}</span>
+        <Price price={data.price} compareAt={data.compareAtPrice} />
+        <button type="button" className="cx-btn cx-btn--solid" disabled={!data.available} onClick={add}>
+          <Icon name={justAdded ? 'check' : 'bag'} className="icon" />
+          {!data.available ? t.product.outOfStock : justAdded ? t.product.added : t.product.addToCart}
+        </button>
+      </DesktopBuyBar>
 
       {/* Sticky add-to-cart on phones (Saudi mobile-first recommendation) */}
       <div className="sticky-buy">

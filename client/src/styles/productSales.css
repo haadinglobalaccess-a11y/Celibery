@@ -1,0 +1,181 @@
+/* Product page: rating line, matching products, description cards, desktop buy bar, photo backdrop
+   (components/ProductSalesExtras.tsx, pages/ProductPage.tsx, three-d/InteractiveProductGallery.tsx). */
+
+/* Rating under the title: only rendered when real approved reviews exist */
+.cx-pdp__rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  min-height: 24px;
+  font-size: 0.875rem;
+  color: var(--cx-muted);
+}
+.cx-pdp__rating strong { color: var(--cx-ink); }
+.cx-pdp__rating:hover span:last-child { text-decoration: underline; }
+
+/* The first screen of a laptop holds the price and the buy buttons */
+@media (min-width: 960px) {
+  .cx-pdp .cx-pdp__purchase { margin-top: 20px; }
+  .cx-pdp .cx-buy { margin-top: 16px; }
+  .cx-pdp .cx-pdp__purchase { padding-block: 20px 24px; }
+  .cx-pdp .cx-pdp__meta { margin-top: 14px; }
+  .cx-pdp .cx-highlights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 14px; }
+  .cx-pdp .cx-highlights li { gap: 0; padding: 7px 14px; border-radius: 14px; }
+  .cx-pdp .cx-highlights strong { font-size: 0.9375rem; }
+  .cx-pdp .cx-perks { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; }
+}
+
+/* The stage takes the tones of the photo itself, so a light photo has no black bars beside it */
+.gallery__backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.gallery__backdrop::before {
+  content: '';
+  position: absolute;
+  inset: -12%;
+  background: var(--photo) center / cover no-repeat;
+  filter: blur(36px);
+}
+.cx-pdp .gallery__main:has(.gallery__backdrop) .gallery__frame { inset: 0; }
+
+/* Goes well with this */
+.cx-pairs {
+  margin-top: 16px;
+  padding: 18px 20px;
+  border-radius: 24px;
+  background: var(--paper, #fff);
+  box-shadow: inset 0 0 0 1px var(--cx-line);
+}
+.cx-pairs__title {
+  margin: 0 0 6px;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.cx-pairs ul { list-style: none; margin: 0; padding: 0; }
+.cx-pairs__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 10px;
+}
+.cx-pairs__row + .cx-pairs__row { border-top: 1px solid var(--cx-line); }
+.cx-pairs__link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+.cx-pairs__img {
+  flex: none;
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--cx-cloud);
+}
+.cx-pairs__img img { width: 100%; height: 100%; object-fit: cover; }
+.cx-pairs__text { min-width: 0; display: grid; gap: 2px; }
+.cx-pairs__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.cx-pairs__link:hover .cx-pairs__name { text-decoration: underline; }
+.cx-pairs .price__now { font-size: 0.9375rem; font-weight: 700; }
+.cx-pairs__add {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 14px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--cx-ink);
+  background: var(--cx-cloud);
+  box-shadow: inset 0 0 0 1px var(--cx-line);
+  cursor: pointer;
+}
+.cx-pairs__add .icon { width: 16px; height: 16px; }
+.cx-pairs__add:hover { box-shadow: inset 0 0 0 1.5px currentColor; }
+.cx-pairs__add.is-added { color: var(--success, #15803d); }
+
+/* Description as question cards */
+.cx-qa {
+  display: grid;
+  gap: 14px;
+  margin-top: 24px;
+  white-space: normal;
+}
+@media (min-width: 768px) {
+  .cx-qa { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cx-qa__card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+.cx-qa__card {
+  padding: 20px 22px;
+  border-radius: 20px;
+  background: var(--cx-cloud);
+}
+.cx-qa__card h3 { margin: 0 0 8px; font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
+.cx-qa__card .cx-richtext { font-size: 0.9688rem; line-height: 1.65; }
+.cx-qa__card .cx-richtext > :last-child { margin-bottom: 0; }
+
+/* Desktop buy bar */
+.cx-buybar { display: none; }
+@media (min-width: 960px) {
+  .cx-buybar {
+    position: fixed;
+    z-index: 40;
+    inset-inline: 0;
+    bottom: 20px;
+    margin-inline: auto;
+    width: min(760px, calc(100% - 220px)); /* clear of the chat buttons */
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 12px;
+    border-radius: 22px;
+    background: var(--paper, #fff);
+    box-shadow: 0 0 0 1px var(--cx-line), 0 24px 60px -24px rgb(0 0 0 / 0.45);
+    animation: cx-buybar-in 260ms ease-out;
+  }
+}
+.cx-buybar__img { flex: none; width: 52px; height: 52px; border-radius: 12px; overflow: hidden; }
+.cx-buybar__img img { width: 100%; height: 100%; object-fit: cover; }
+.cx-buybar__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 650;
+}
+.cx-buybar .price__now { font-size: 1.125rem; font-weight: 800; }
+.cx-buybar .cx-btn { flex: none; min-height: 48px; }
+@keyframes cx-buybar-in {
+  from { opacity: 0; transform: translateY(16px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cx-buybar { animation: none; }
+}
+
+html[data-theme='dark'] :is(.cx-qa__card, .cx-pairs__add) { background: var(--surface-2); color: var(--ink); }
+html[data-theme='dark'] .cx-pairs { background: var(--surface); }
+html[data-theme='dark'] .cx-buybar { background: var(--surface-2); }
+html[data-theme='dark'] .cx-pdp__rating strong { color: var(--ink); }

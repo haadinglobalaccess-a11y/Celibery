@@ -7,6 +7,7 @@ import { srcSetFor } from '../lib/media';
 import type { Image, ProductVideo } from '../lib/types';
 import { finePointer } from './env';
 import { useTilt } from './TiltCard';
+import '../styles/productSales.css';
 
 /** One slide of the product gallery: a photo (product or packaging) or a product video. */
 export type GalleryItem = { kind: 'image'; image: Image; packaging?: boolean } | { kind: 'video'; video: ProductVideo };
@@ -145,6 +146,8 @@ export function InteractiveProductGallery({ items, name, category, stageRef }: {
   };
 
   const label = (it: GalleryItem | undefined) => (it?.kind === 'video' ? L(it.video.title, lang) || t.product.video : L(it?.image.alt, lang) || name);
+  // The smallest file of the current photo, blurred behind it (styles/productSales.css).
+  const backdrop = cur?.kind === 'image' && cur.image.url && !cur.image.url.includes('.svg') ? (srcSetFor(cur.image)?.split(' ')[0] ?? cur.image.url) : '';
   const zoomed = zoomOn && zoom && !isVideo;
   return (
     <div className="gallery gallery--3d">
@@ -167,6 +170,7 @@ export function InteractiveProductGallery({ items, name, category, stageRef }: {
         aria-roledescription={lang === 'ar' ? 'معرض صور' : 'image gallery'}
         aria-label={`${name} — ${idx + 1} / ${items.length}${cur?.kind === 'image' && cur.packaging ? ` — ${t.product.packaging}` : isVideo ? ` — ${t.product.video}` : ''}`}
       >
+        {backdrop ? <span className="gallery__backdrop" aria-hidden="true" style={{ '--photo': `url(${JSON.stringify(backdrop)})` } as CSSProperties} /> : null}
         {isVideo ? null : <span className="gallery__floor" aria-hidden="true" />}
         {/* Re-keyed so each slide change plays the directional turn */}
         <div key={idx} className="gallery__frame" data-dir={dir} data-kind={cur?.kind}>
