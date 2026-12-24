@@ -70,9 +70,12 @@ test('product page: matching products add to the cart, and the buy bar follows o
   await page.goto('/en/p/demo-power-bank-20000');
   await expect(page.getByTestId('desktop-buy-bar')).toHaveCount(0);
   await expect(page.getByTestId('product-rating')).toHaveCount(0); // no approved reviews, so no stars
-  await page.getByTestId('product-pairs').getByRole('button').first().click();
-  await expect(page.getByTestId('cart-count')).toHaveText('1');
+  const set = page.getByTestId('product-pairs');
+  await expect(set.getByRole('checkbox')).toHaveCount(3);
+  await set.getByRole('checkbox').last().uncheck();
+  await set.getByRole('button').click(); // this product and one matching product
+  await expect(page.getByTestId('cart-count')).toHaveText('2');
   await page.locator('.cx-specs').scrollIntoViewIfNeeded();
   await page.getByTestId('desktop-buy-bar').getByRole('button').click();
-  await expect(page.getByTestId('cart-count')).toHaveText('2');
+  await expect(page.getByTestId('cart-count')).toHaveText('3');
 });
