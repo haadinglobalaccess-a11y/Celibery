@@ -51,7 +51,7 @@ test.describe.serial('Product gallery with videos', () => {
     await expect(thumbs.nth(1)).toHaveAttribute('data-kind', 'video');
     await expect(thumbs.nth(0)).toHaveAttribute('aria-current', 'true');
 
-    // The rail sits on the left of the main photo, exactly as tall, with three thumbnails in view.
+    // The rail sits on the left of the main photo, exactly as tall, with small thumbnails: some in view, the arrows reach the rest.
     const rail = page.locator('.cx-pdp .gallery__rail');
     const mainBox = (await main.boundingBox())!;
     const railBox = (await rail.boundingBox())!;
@@ -65,23 +65,25 @@ test.describe.serial('Product gallery with videos', () => {
           return b.offsetTop >= el.scrollTop - 1 && b.offsetTop + b.offsetHeight <= el.scrollTop + el.clientHeight + 1;
         }).length,
       );
-    expect(await inView()).toBe(3);
+    expect(await inView()).toBeGreaterThanOrEqual(3);
+    expect(await inView()).toBeLessThan(7);
     const up = page.locator('.gallery__rail-arrow--up');
     const down = page.locator('.gallery__rail-arrow--down');
     await expect(up).toBeDisabled();
     await expect(down).toBeEnabled();
     await down.click();
     await expect(up).toBeEnabled();
-    await down.click();
-    await down.click();
-    await down.click();
+    for (let i = 0; i < 6 && (await down.isEnabled()); i++) {
+      await down.click();
+      await page.waitForTimeout(700); // the smooth scroll settles, then the arrow knows whether more is left
+    }
     await expect(down).toBeDisabled(); // reached the last thumbnail
     await expect(thumbs.nth(6)).toBeInViewport();
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'pdp-rail-end.png') });
-    await up.click();
-    await up.click();
-    await up.click();
-    await up.click();
+    for (let i = 0; i < 6 && (await up.isEnabled()); i++) {
+      await up.click();
+      await page.waitForTimeout(700);
+    }
     await expect(up).toBeDisabled();
 
     // Hover → main frame changes (no click).

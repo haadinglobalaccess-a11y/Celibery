@@ -4,7 +4,7 @@ import { Icon } from '../components/Icon';
 import { ProductBuyMore, ProductPerks } from '../components/ProductBuyExtras';
 import { ProductCard, ProductImage } from '../components/ProductCard';
 import { ProductReviews, Stars } from '../components/ProductReviews';
-import { DesktopBuyBar, ProductPairs, productFacts, ProductStory } from '../components/ProductSalesExtras';
+import { AboutItem, BuyTogether, DesktopBuyBar, productFacts, ProductStory, SoldBy } from '../components/ProductSalesExtras';
 import { ProductTrust } from '../components/ProductTrust';
 import { RestockForm } from '../components/RestockForm';
 import { GuideLinks } from '../components/GuideLinks';
@@ -21,7 +21,7 @@ import '../styles/phase5.css';
 import { useSettings } from '../state/settings';
 import { useWishlist } from '../state/wishlist';
 import { storeCopy } from '../storefront/copy';
-import { Kinetic, TheatreStage } from '../storefront/motion';
+import { TheatreStage } from '../storefront/motion';
 import { ProductRail } from '../storefront/ProductRail';
 import { flyToCart, InteractiveProductGallery } from '../three-d';
 import type { GalleryItem } from '../three-d/InteractiveProductGallery';
@@ -115,13 +115,13 @@ export default function ProductPage() {
               { label: name },
             ]}
           />
+          {/* Marketplace layout: photos, what it is, and a buy box. On phones the buy box comes straight after the price. */}
           <div className="pdp cx-pdp__grid">
             <div className="cx-pdp__stage">
-              <span className="cx-pdp__halo" aria-hidden="true" />
               <InteractiveProductGallery key={slug} items={galleryItems} name={name} category={category?.slug} stageRef={stageRef} />
             </div>
 
-            <div className="pdp__info cx-pdp__info">
+            <div className="pdp__info cx-pdp__info cx-pdp__head">
               {data.dataSource === 'demo' ? <div className="cx-note">{t.product.sampleNote}</div> : null}
               <div className="cx-pdp__kicker">
                 {category ? (
@@ -145,8 +145,75 @@ export default function ProductPage() {
                   <span>{t.reviews.count(rated.count)}</span>
                 </a>
               ) : null}
+              <div className="cx-pdp__pricing">
+                <div className="pdp__price cx-pdp__price">
+                  {data.discountPercent ? <span className="cx-pdp__off ltr">-{data.discountPercent}%</span> : null}
+                  <Price price={data.price} compareAt={data.compareAtPrice} />
+                </div>
+                <small className="cx-pdp__vat">{t.product.vatIncluded}</small>
+              {data.bundle?.value && data.bundle.savings > 0 ? (
+                <p className="cx-bundle-value" data-testid="bundle-value">
+                  <span>{t.bundle.worth(money(data.bundle.value))}</span>
+                  <strong>{t.bundle.save(money(data.bundle.savings))}</strong>
+                </p>
+              ) : null}
+                {data.bundle ? (
+                <p className="cx-bundle-note">
+                  {[data.bundle.availableFrom && new Date(data.bundle.availableFrom) > new Date() ? t.bundle.from(formatDate(data.bundle.availableFrom, lang)) : '', data.bundle.availableUntil ? t.bundle.until(formatDate(data.bundle.availableUntil, lang)) : '', t.bundle.stockNote].filter(Boolean).join(' · ')}
+                </p>
+              ) : null}
+                {data.offer && L(data.offer.title, lang) ? (
+                <div className="cx-offer" data-testid="product-offer">
+                  <span className="cx-offer__value">{data.offer.type === 'percent' ? t.offer.percent(data.offer.value) : t.offer.amount(money(data.offer.value))}</span>
+                  <span className="cx-offer__title">{L(data.offer.title, lang)}</span>
+                  <span className="cx-offer__terms">
+                    {[
+                      data.offer.minOrderTotal ? t.offer.minOrder(money(data.offer.minOrderTotal)) : '',
+                      data.offer.eligibility === 'signed_in' ? t.offer.members : data.offer.eligibility === 'new_customers' ? t.offer.firstOrder : '',
+                      data.offer.endsAt ? t.offer.ends(formatDate(data.offer.endsAt, lang)) : '',
+                      t.offer.automatic,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </div>
+              ) : null}
+              </div>
+              {/* Admin-managed trust benefits (warranty, returns, delivery, support) */}
+              <ProductTrust />
+            </div>
+
+            <aside className="cx-box" aria-label={t.product.addToCart}>
+              <div className="cx-box__price">
+                <Price price={data.price} compareAt={data.compareAtPrice} />
+              </div>
+              {data.available ? <ProductPerks price={data.price} /> : null}
+              {data.available ? (
+                <p className={`cx-box__stock ${data.lowStock ? 'is-low' : ''}`}>{data.lowStock ? t.product.lowStock : t.product.inStock}</p>
+              ) : (
+                <p className="cx-box__stock is-out">{t.product.outOfStock}</p>
+              )}
+              <div ref={buyRef} className="pdp__buy cx-buy">
+                <div className="cx-box__qty">
+                  <span aria-hidden="true">{t.product.quantity}</span>
+                  <Quantity label={t.product.quantity} value={qty} onChange={setQty} max={maxQ} />
+                </div>
+                <button className={`cx-btn cx-btn--solid cx-buy__add ${justAdded ? 'is-added' : ''}`} disabled={!data.available} onClick={add} data-testid="add-to-cart">
+                  <Icon name={justAdded ? 'check' : 'bag'} className="icon" />
+                  {!data.available ? t.product.outOfStock : justAdded ? t.product.added : t.product.addToCart}
+                </button>
+              </div>
+              <ProductBuyMore available={Boolean(data.available)} onAdd={add} name={name} sku={data.sku} qty={qty} />
+              {!data.available && slug ? <RestockForm key={slug} slug={slug} /> : null}
+              <SoldBy />
+              <button type="button" className="cx-box__wish" aria-pressed={inWish} onClick={() => void wish.toggle(data._id)}>
+                <Icon name="heart" />
+                {inWish ? t.product.removeWishlist : t.product.addWishlist}
+              </button>
+            </aside>
+
+            <div className="cx-pdp__about">
               {L(data.shortDescription, lang) ? <p className="cx-pdp__lead">{L(data.shortDescription, lang)}</p> : null}
-              {/* The product's own key numbers, readable at a glance before the price. */}
               {highlights.length ? (
                 <ul className="cx-highlights" data-testid="product-highlights">
                   {highlights.map(([k, v]) => (
@@ -159,7 +226,7 @@ export default function ProductPage() {
                   ))}
                 </ul>
               ) : null}
-
+              <AboutItem text={L(data.description, lang)} />
               <div className="pdp__meta cx-pdp__meta">
                 {data.model ? (
                   <span>
@@ -169,105 +236,40 @@ export default function ProductPage() {
                 <span>
                   {t.product.sku} <span className="ltr">{data.sku}</span>
                 </span>
-                {data.available ? (
-                  <span className={`cx-stock ${data.lowStock ? 'cx-stock--low' : ''}`}>{data.lowStock ? t.product.lowStock : t.product.inStock}</span>
-                ) : (
-                  <span className="cx-stock cx-stock--out">{t.product.outOfStock}</span>
-                )}
               </div>
-
-              <div className="cx-pdp__purchase">
-                <div className="pdp__price cx-pdp__price">
-                  <Price price={data.price} compareAt={data.compareAtPrice} />
-                  {data.discountPercent ? <span className="cx-tag cx-tag--accent">{t.product.save(data.discountPercent)}</span> : null}
-                </div>
-                <small className="cx-pdp__vat">{t.product.vatIncluded}</small>
-                {data.available ? <ProductPerks price={data.price} /> : null}
-                {data.bundle?.value && data.bundle.savings > 0 ? (
-                  <p className="cx-bundle-value" data-testid="bundle-value">
-                    <span>{t.bundle.worth(money(data.bundle.value))}</span>
-                    <strong>{t.bundle.save(money(data.bundle.savings))}</strong>
-                  </p>
-                ) : null}
-                {data.bundle ? (
-                  <p className="cx-bundle-note">
-                    {[data.bundle.availableFrom && new Date(data.bundle.availableFrom) > new Date() ? t.bundle.from(formatDate(data.bundle.availableFrom, lang)) : '', data.bundle.availableUntil ? t.bundle.until(formatDate(data.bundle.availableUntil, lang)) : '', t.bundle.stockNote].filter(Boolean).join(' · ')}
-                  </p>
-                ) : null}
-                {data.offer && L(data.offer.title, lang) ? (
-                  <div className="cx-offer" data-testid="product-offer">
-                    <span className="cx-offer__value">{data.offer.type === 'percent' ? t.offer.percent(data.offer.value) : t.offer.amount(money(data.offer.value))}</span>
-                    <span className="cx-offer__title">{L(data.offer.title, lang)}</span>
-                    <span className="cx-offer__terms">
-                      {[
-                        data.offer.minOrderTotal ? t.offer.minOrder(money(data.offer.minOrderTotal)) : '',
-                        data.offer.eligibility === 'signed_in' ? t.offer.members : data.offer.eligibility === 'new_customers' ? t.offer.firstOrder : '',
-                        data.offer.endsAt ? t.offer.ends(formatDate(data.offer.endsAt, lang)) : '',
-                        t.offer.automatic,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                  </div>
-                ) : null}
-
-                <div ref={buyRef} className="pdp__buy cx-buy">
-                  <Quantity label={t.product.quantity} value={qty} onChange={setQty} max={maxQ} />
-                  <button className={`cx-btn cx-btn--solid cx-buy__add ${justAdded ? 'is-added' : ''}`} disabled={!data.available} onClick={add} data-testid="add-to-cart">
-                    {justAdded ? <Icon name="check" className="icon" /> : <Icon name="bag" className="icon" />}
-                    {!data.available ? t.product.outOfStock : justAdded ? t.product.added : t.product.addToCart}
-                  </button>
-                  <button className="cx-buy__wish" aria-pressed={inWish} aria-label={inWish ? t.product.removeWishlist : t.product.addWishlist} onClick={() => void wish.toggle(data._id)}>
-                    <Icon name="heart" />
-                  </button>
-                </div>
-                <ProductBuyMore available={Boolean(data.available)} onAdd={add} name={name} sku={data.sku} qty={qty} />
-                {!data.available && slug ? <RestockForm key={slug} slug={slug} /> : null}
-
-                {/* Admin-managed trust benefits (warranty, returns, delivery, support) */}
-                <ProductTrust />
-              </div>
-              <ProductPairs key={data._id} product={data} category={category?.slug} />
             </div>
           </div>
+          <BuyTogether key={data._id} product={data} category={category?.slug} />
         </div>
       </section>
 
       {/* Below-the-fold product story: animated by the theatre; the purchase area above is never hidden. */}
       <TheatreStage>
-      {L(data.description, lang) ? (
-        <section className="cx-pdp__section cx-overview">
-          <div className="container cx-split">
-            <div>
-              <span className="cx-eyebrow">{c.overview}</span>
-              <Kinetic text={t.product.description} className="cx-display" />
-            </div>
-            {/* Shown open: the description is what customers (and search engines) read before buying;
-                the section heading already names it, so there is no second "Description" toggle. */}
-            <div className="cx-overview__text cx-detail cx-detail--open" data-fx="rise">
-              <ProductStory text={L(data.description, lang)} />
-            </div>
-          </div>
-        </section>
-      ) : null}
-
-      {specRows.length ? (
-        <section className="cx-pdp__section cx-specs" aria-labelledby="cx-specs-title">
-          <div className="container cx-split">
-            <div>
-              <span className="cx-eyebrow">{c.techSpecs}</span>
-              <Kinetic id="cx-specs-title" text={t.product.specs} className="cx-display" />
-            </div>
-            <div className="cx-detail cx-detail--open">
-              <dl className="cx-specs__list" data-fx="stagger">
-                {specRows.map(([k, v], i) => (
-                  <div key={`${k}-${i}`} className="cx-specs__row">
-                    <dt>{k}</dt>
-                    <dd>{v}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
+      {specRows.length || L(data.description, lang) ? (
+        <section className="cx-pdp__section cx-info2" id="product-details">
+          <div className={`container cx-info2__grid ${specRows.length && L(data.description, lang) ? '' : 'is-single'}`}>
+            {specRows.length ? (
+              <div className="cx-specs">
+                <h2 className="cx-display">{t.product.specs}</h2>
+                <dl className="cx-specs__list">
+                  {specRows.map(([k, v], i) => (
+                    <div key={`${k}-${i}`} className="cx-specs__row">
+                      <dt>{k}</dt>
+                      <dd>{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            ) : null}
+            {/* Shown open: the description is what customers (and search engines) read before buying. */}
+            {L(data.description, lang) ? (
+              <div className="cx-overview">
+                <h2 className="cx-display">{t.product.description}</h2>
+                <div className="cx-overview__text">
+                  <ProductStory text={L(data.description, lang)} />
+                </div>
+              </div>
+            ) : null}
           </div>
         </section>
       ) : null}

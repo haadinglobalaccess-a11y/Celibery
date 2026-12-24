@@ -5,15 +5,15 @@ import { useApi } from '../lib/hooks';
 import { colourName, connectorLabel, formatInt, L, listSep } from '../lib/format';
 import type { Lang, ProductCardData, ProductDetail } from '../lib/types';
 import { useCart } from '../state/cart';
+import { useMoney } from '../state/currency';
 import '../styles/productSales.css';
-import { Icon } from './Icon';
 import { ProductImage } from './ProductCard';
 import { RichText } from './RichText';
 import { Price } from './ui';
 
 const copy = {
-  en: { pairs: 'Goes well with this', add: 'Add', added: 'Added' },
-  ar: { pairs: 'يكمل طلبك', add: 'أضف', added: 'تمت الإضافة' },
+  en: { together: 'Buy it together', thisItem: 'This item', total: 'Total', addAll: (n: number) => (n === 1 ? 'Add to cart' : `Add all ${n} to cart`), added: 'Added to cart', about: 'About this item', more: 'See full product details', soldBy: 'Sold by' },
+  ar: { together: 'اشترِها معًا', thisItem: 'هذا المنتج', total: 'الإجمالي', addAll: (n: number) => (n === 1 ? 'أضف إلى السلة' : n === 2 ? 'أضف المنتجين إلى السلة' : `أضف المنتجات الـ${n} إلى السلة`), added: 'تمت الإضافة إلى السلة', about: 'عن هذا المنتج', more: 'عرض كل تفاصيل المنتج', soldBy: 'البائع' },
 } satisfies Record<Lang, unknown>;
 
 type Row = [label: string, value: string];
@@ -42,7 +42,7 @@ export function productFacts(data: ProductDetail, lang: Lang, labels: { capacity
   if (a?.color && !covered(COVERED.color)) attrs.push([labels.color, colourName(a.color.name, lang, a.color.key)]);
   const toRow = (s: ProductDetail['specs'][number]): Row => [L(s.label, lang), L(s.value, lang)];
   const isModel = (s: ProductDetail['specs'][number]) => /^model$/i.test((s.label.en ?? '').trim());
-  const highlights = [...attrs, ...specs.filter((s) => !isModel(s)).map(toRow)].filter(([, v]) => v.length <= 26).slice(0, 4);
+  const highlights = [...attrs, ...specs.filter((s) => !isModel(s)).map(toRow)].filter(([, v]) => v.length <= 34).slice(0, 6);
   return { rows: [...specs.filter(isModel).map(toRow), ...attrs, ...specs.filter((s) => !isModel(s)).map(toRow)], highlights };
 }
 
@@ -80,63 +80,129 @@ const PAIRS: Record<string, string[]> = {
   'tech-essentials': ['charging-adapters', 'power-banks'],
 };
 
-/** Up to two in-stock products from the matching categories, lowest price first, added with one tap. */
-export function ProductPairs({ product, category }: { product: ProductDetail; category?: string }) {
-  const { lang } = useI18n();
+/** This product with up to two in-stock products from the matching categories (lowest price first), and one total. */
+export function BuyTogether({ product, category }: { product: ProductDetail; category?: string }) {
+  const { lang, p } = useI18n();
+  const money = useMoney();
+  const cart = useCart();
+  const c = copy[lang];
   const [first, second] = PAIRS[category ?? ''] ?? [];
-  const url = (c?: string) => (c ? `/api/products?category=${c}&sort=price_asc&limit=6` : null);
+  const url = (x?: string) => (x ? `/api/products?category=${x}&sort=price_asc&limit=6` : null);
   const a = useApi<ProductCardData[]>(url(first));
   const b = useApi<ProductCardData[]>(url(second));
+  const [off, setOff] = useState<string[]>([]);
+  const [added, setAdded] = useState(false);
+  useEffect(() => {
+    if (!added) return;
+    const id = setTimeout(() => setAdded(false), 1800);
+    return () => clearTimeout(id);
+  }, [added]);
   const usable = (list: ProductCardData[] | null) => list?.find((x) => x.available && x._id !== product._id && x.dataSource === product.dataSource);
-  const items = [usable(a.data), usable(b.data)].filter((x): x is ProductCardData => Boolean(x));
-  if (!items.length) return null;
+  const extras = [usable(a.data), usable(b.data)].filter((x): x is ProductCardData => Boolean(x));
+  if (!product.available || !extras.length) return null;
+  const items: ProductCardData[] = [product, ...extras];
+  const chosen = items.filter((x) => !off.includes(x._id));
   return (
-    <section className="cx-pairs" aria-label={copy[lang].pairs} data-testid="product-pairs">
-      <h2 className="cx-pairs__title">{copy[lang].pairs}</h2>
-      <ul>
-        {items.map((x) => (
-          <PairRow key={x._id} product={x} />
-        ))}
-      </ul>
+    <section className="cx-set" aria-labelledby="cx-set-title" data-testid="product-pairs">
+      <h2 id="cx-set-title" className="cx-set__title">
+        {c.together}
+      </h2>
+      <div className="cx-set__row">
+        <ul className="cx-set__items">
+          {items.map((x, i) => {
+            const name = L(x.name, lang);
+            const on = !off.includes(x._id);
+            const image = <ProductImage src={x.images?.[0]?.url} image={x.images?.[0]} alt="" sizes="150px" />;
+            return (
+              <li key={x._id} className={`cx-set__item ${on ? '' : 'is-off'}`}>
+                <span className="cx-set__img">
+                  {image}
+                  <input type="checkbox" checked={on} aria-label={name} onChange={() => setOff((o) => (on ? [...o, x._id] : o.filter((id) => id !== x._id)))} />
+                </span>
+                <span className="cx-set__text">
+                  {i === 0 ? (
+                    <span className="cx-set__name">
+                      <strong>{c.thisItem}:</strong> {name}
+                    </span>
+                  ) : (
+                    <Link to={p(`/p/${x.slug}`)} className="cx-set__name">
+                      {name}
+                    </Link>
+                  )}
+                  <Price price={x.price} compareAt={x.compareAtPrice} />
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="cx-set__buy">
+          <p>
+            {c.total}: <strong>{money(chosen.reduce((sum, x) => sum + x.price, 0))}</strong>
+          </p>
+          <button
+            type="button"
+            className="cx-btn cx-btn--solid"
+            disabled={!chosen.length}
+            onClick={() => {
+              chosen.forEach((x) => cart.add(x, 1));
+              setAdded(true);
+            }}
+          >
+            {added ? c.added : c.addAll(chosen.length)}
+          </button>
+        </div>
+      </div>
     </section>
   );
 }
 
-function PairRow({ product }: { product: ProductCardData }) {
-  const { lang, p } = useI18n();
-  const cart = useCart();
-  const [added, setAdded] = useState(false);
-  useEffect(() => {
-    if (!added) return;
-    const id = setTimeout(() => setAdded(false), 1600);
-    return () => clearTimeout(id);
-  }, [added]);
-  const name = L(product.name, lang);
-  const label = added ? copy[lang].added : copy[lang].add;
+/** First sentence or two of a description part, or its first list points, as one line of plain text. */
+function brief(body: string): string {
+  const lines = body.split('\n').map((l) => l.trim().replace(/\*\*/g, '')).filter(Boolean);
+  const list = lines.filter((l) => l.startsWith('- ')).map((l) => l.slice(2));
+  if (list.length) return list.slice(0, 3).join(' · ');
+  const sentences = lines.join(' ').replace(/([.!?؟])\s+/g, '$1\n').split('\n');
+  let out = sentences[0] ?? '';
+  for (const s of sentences.slice(1)) {
+    if (out.length + s.length > 170) break;
+    out += ` ${s}`;
+  }
+  return out;
+}
+
+/** "About this item": the description in short points beside the photos; the full text is further down. */
+export function AboutItem({ text }: { text: string }) {
+  const { lang } = useI18n();
+  const [intro, ...parts] = text.split(/^### /m);
+  const points = parts.length
+    ? parts.map((part) => {
+        const [title, ...body] = part.split('\n');
+        return { title: title.trim(), body: brief(body.join('\n')) };
+      })
+    : intro.split('\n').filter((l) => l.trim().startsWith('- ')).map((l) => ({ title: '', body: l.trim().slice(2).replace(/\*\*/g, '') }));
+  if (!points.length) return null;
   return (
-    <li className="cx-pairs__row">
-      <Link to={p(`/p/${product.slug}`)} className="cx-pairs__link">
-        <span className="cx-pairs__img">
-          <ProductImage src={product.images?.[0]?.url} image={product.images?.[0]} alt="" sizes="64px" />
-        </span>
-        <span className="cx-pairs__text">
-          <span className="cx-pairs__name">{name}</span>
-          <Price price={product.price} compareAt={product.compareAtPrice} />
-        </span>
-      </Link>
-      <button
-        type="button"
-        className={`cx-pairs__add ${added ? 'is-added' : ''}`}
-        aria-label={`${label}: ${name}`}
-        onClick={() => {
-          cart.add(product, 1);
-          setAdded(true);
-        }}
-      >
-        <Icon name={added ? 'check' : 'plus'} />
-        {label}
-      </button>
-    </li>
+    <div className="cx-about" data-testid="about-item">
+      <h2>{copy[lang].about}</h2>
+      <ul>
+        {points.slice(0, 5).map((x, i) => (
+          <li key={i}>
+            {x.title ? <strong>{/[?؟!:]$/.test(x.title) ? x.title : `${x.title}:`} </strong> : null}
+            {x.body}
+          </li>
+        ))}
+      </ul>
+      <a href="#product-details">{copy[lang].more}</a>
+    </div>
+  );
+}
+
+export function SoldBy() {
+  const { lang } = useI18n();
+  return (
+    <p className="cx-box__sold">
+      <span>{copy[lang].soldBy}</span> <strong>CELIBERY</strong>
+    </p>
   );
 }
 
