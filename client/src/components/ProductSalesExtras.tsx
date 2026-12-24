@@ -12,8 +12,8 @@ import { RichText } from './RichText';
 import { Price } from './ui';
 
 const copy = {
-  en: { together: 'Buy it together', thisItem: 'This item', total: 'Total', addAll: (n: number) => (n === 1 ? 'Add to cart' : `Add all ${n} to cart`), added: 'Added to cart', about: 'About this item', more: 'See full product details', soldBy: 'Sold by' },
-  ar: { together: 'اشترِها معًا', thisItem: 'هذا المنتج', total: 'الإجمالي', addAll: (n: number) => (n === 1 ? 'أضف إلى السلة' : n === 2 ? 'أضف المنتجين إلى السلة' : `أضف المنتجات الـ${n} إلى السلة`), added: 'تمت الإضافة إلى السلة', about: 'عن هذا المنتج', more: 'عرض كل تفاصيل المنتج', soldBy: 'البائع' },
+  en: { together: 'Buy it together', thisItem: 'This item', total: 'Total', addAll: (n: number) => (n === 1 ? 'Add to cart' : `Add all ${n} to cart`), added: 'Added to cart' },
+  ar: { together: 'اشترِها معًا', thisItem: 'هذا المنتج', total: 'الإجمالي', addAll: (n: number) => (n === 1 ? 'أضف إلى السلة' : n === 2 ? 'أضف المنتجين إلى السلة' : `أضف المنتجات الـ${n} إلى السلة`), added: 'تمت الإضافة إلى السلة' },
 } satisfies Record<Lang, unknown>;
 
 type Row = [label: string, value: string];
@@ -28,8 +28,8 @@ const COVERED = {
 
 /**
  * One list of facts for a product: the written specs, plus the structured attributes the specs do not
- * already cover (so "Capacity" is never listed twice). `highlights` are the short ones shown beside
- * the price; the model code is left out there because it is printed in the line below.
+ * already cover (so "Capacity" is never listed twice). `highlights` are up to three short ones shown
+ * beside the price; the model code is left out there because the title carries it.
  */
 export function productFacts(data: ProductDetail, lang: Lang, labels: { capacity: string; power: string; connector: string; color: string }) {
   const specs = data.specs.filter((s) => L(s.label, lang) && L(s.value, lang));
@@ -42,7 +42,7 @@ export function productFacts(data: ProductDetail, lang: Lang, labels: { capacity
   if (a?.color && !covered(COVERED.color)) attrs.push([labels.color, colourName(a.color.name, lang, a.color.key)]);
   const toRow = (s: ProductDetail['specs'][number]): Row => [L(s.label, lang), L(s.value, lang)];
   const isModel = (s: ProductDetail['specs'][number]) => /^model$/i.test((s.label.en ?? '').trim());
-  const highlights = [...attrs, ...specs.filter((s) => !isModel(s)).map(toRow)].filter(([, v]) => v.length <= 34).slice(0, 6);
+  const highlights = [...attrs, ...specs.filter((s) => !isModel(s)).map(toRow)].filter(([, v]) => v.length <= 18).slice(0, 3);
   return { rows: [...specs.filter(isModel).map(toRow), ...attrs, ...specs.filter((s) => !isModel(s)).map(toRow)], highlights };
 }
 
@@ -153,56 +153,6 @@ export function BuyTogether({ product, category }: { product: ProductDetail; cat
         </div>
       </div>
     </section>
-  );
-}
-
-/** First sentence or two of a description part, or its first list points, as one line of plain text. */
-function brief(body: string): string {
-  const lines = body.split('\n').map((l) => l.trim().replace(/\*\*/g, '')).filter(Boolean);
-  const list = lines.filter((l) => l.startsWith('- ')).map((l) => l.slice(2));
-  if (list.length) return list.slice(0, 3).join(' · ');
-  const sentences = lines.join(' ').replace(/([.!?؟])\s+/g, '$1\n').split('\n');
-  let out = sentences[0] ?? '';
-  for (const s of sentences.slice(1)) {
-    if (out.length + s.length > 170) break;
-    out += ` ${s}`;
-  }
-  return out;
-}
-
-/** "About this item": the description in short points beside the photos; the full text is further down. */
-export function AboutItem({ text }: { text: string }) {
-  const { lang } = useI18n();
-  const [intro, ...parts] = text.split(/^### /m);
-  const points = parts.length
-    ? parts.map((part) => {
-        const [title, ...body] = part.split('\n');
-        return { title: title.trim(), body: brief(body.join('\n')) };
-      })
-    : intro.split('\n').filter((l) => l.trim().startsWith('- ')).map((l) => ({ title: '', body: l.trim().slice(2).replace(/\*\*/g, '') }));
-  if (!points.length) return null;
-  return (
-    <div className="cx-about" data-testid="about-item">
-      <h2>{copy[lang].about}</h2>
-      <ul>
-        {points.slice(0, 5).map((x, i) => (
-          <li key={i}>
-            {x.title ? <strong>{/[?؟!:]$/.test(x.title) ? x.title : `${x.title}:`} </strong> : null}
-            {x.body}
-          </li>
-        ))}
-      </ul>
-      <a href="#product-details">{copy[lang].more}</a>
-    </div>
-  );
-}
-
-export function SoldBy() {
-  const { lang } = useI18n();
-  return (
-    <p className="cx-box__sold">
-      <span>{copy[lang].soldBy}</span> <strong>CELIBERY</strong>
-    </p>
   );
 }
 
