@@ -68,7 +68,8 @@ html[data-theme='dark'] .cx-pdp .gallery__main img { mix-blend-mode: normal; }
    product cards. Smaller and closer to the edge they still meet the 44px touch target. */
 @media (max-width: 639px) {
   .wa-fab, .sc-fab { width: 48px; height: 48px; inset-inline-end: 14px; }
-  .wa-fab svg, .sc-fab svg { width: 22px; height: 22px; }
+  .sc-fab svg { width: 22px; height: 22px; }
+  .wa-fab svg { width: 28px; height: 28px; }
   .sc-fab--stacked { bottom: calc(var(--sc-base) + 58px); }
 }
 

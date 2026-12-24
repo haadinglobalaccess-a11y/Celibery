@@ -80,6 +80,21 @@ const PAIRS: Record<string, string[]> = {
   'tech-essentials': ['charging-adapters', 'power-banks'],
 };
 
+/** Products from the matching categories, to complete a related row that has fewer than four. */
+export function useRelatedFill(product: ProductDetail | null | undefined, category?: string) {
+  const need = product ? 4 - product.related.length : 0;
+  const [first, second] = PAIRS[category ?? ''] ?? [];
+  const url = (x?: string) => (need > 0 && x ? `/api/products?category=${x}&sort=price_asc&limit=6` : null);
+  const a = useApi<ProductCardData[]>(url(first));
+  const b = useApi<ProductCardData[]>(url(second));
+  if (!product || need <= 0) return [];
+  const shown = new Set([product._id, ...product.related.map((r) => r._id)]);
+  const usable = (list: ProductCardData[] | null) => (list ?? []).filter((x) => x.available && !shown.has(x._id) && x.dataSource === product.dataSource);
+  const lists = [usable(a.data), usable(b.data)];
+  // The first of each is already in "Buy it together", so it comes last here.
+  return [...lists.flatMap((l) => l.slice(1)), ...lists.flatMap((l) => l.slice(0, 1))].slice(0, need);
+}
+
 /** This product with up to two in-stock products from the matching categories (lowest price first), and one total. */
 export function BuyTogether({ product, category }: { product: ProductDetail; category?: string }) {
   const { lang, p } = useI18n();
