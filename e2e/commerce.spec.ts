@@ -64,3 +64,15 @@ test('mobile navigation traps focus and hero keeps a single active slide', async
     await expect(indicators.nth(1)).toHaveAttribute('aria-current', 'true');
   }
 });
+
+test('product page: matching products add to the cart, and the buy bar follows on large screens', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/en/p/demo-power-bank-20000');
+  await expect(page.getByTestId('desktop-buy-bar')).toHaveCount(0);
+  await expect(page.getByTestId('product-rating')).toHaveCount(0); // no approved reviews, so no stars
+  await page.getByTestId('product-pairs').getByRole('button').first().click();
+  await expect(page.getByTestId('cart-count')).toHaveText('1');
+  await page.locator('.cx-specs').scrollIntoViewIfNeeded();
+  await page.getByTestId('desktop-buy-bar').getByRole('button').click();
+  await expect(page.getByTestId('cart-count')).toHaveText('2');
+});
