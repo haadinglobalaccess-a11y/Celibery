@@ -1,15 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Types, type Model } from 'mongoose';
-import { Banner, Campaign, Category, MessageTemplate, Order, Page, Product, ProductCollection, Settings } from '../models';
-import { hasReplacementChar, repairMojibake } from './text';
+import { Banner, BlogPost, Campaign, Category, Faq, MessageTemplate, Order, Page, Product, ProductCollection, Settings } from '../models';
+import { brandSpelling, hasReplacementChar, repairMojibake } from './text';
 
 /**
  * Finds and repairs encoding damage in stored, customer-visible text (product names and descriptions,
  * categories, collections, banners, campaigns, policy pages, settings, message templates).
  *
  * Safe by construction:
- *  - only strings whose damage reverses EXACTLY (UTF-8 read as Windows-1252) are changed; nothing is
+ *  - only strings whose damage reverses EXACTLY (UTF-8 read as Windows-1252) are changed, plus the
+ *    second Arabic spelling of the brand name (lib/text.ts brandSpelling); nothing else is
  *    guessed, rewritten or translated. Text containing "\ufffd" lost its characters before it was saved and
  *    is only reported — it must be re-entered from the original;
  *  - before anything is written, every original value is saved to a JSON backup file;
@@ -23,7 +24,9 @@ const SKIP_KEYS = new Set(['_id', '__v', 'passwordHash', 'accessTokenHash', 'tok
 
 function walk(value: unknown, at: string, out: { path: string; before: string; after: string | null }[]) {
   if (typeof value === 'string') {
-    const fixed = repairMojibake(value);
+    // Also gives the Arabic brand name its one spelling; addresses are left as they are.
+    const repaired = repairMojibake(value);
+    const fixed = /^(https?:|\/)/.test(value) ? repaired : brandSpelling(repaired);
     if (fixed !== value) out.push({ path: at, before: value, after: fixed });
     else if (hasReplacementChar(value)) out.push({ path: at, before: value, after: null });
     return;
@@ -34,7 +37,7 @@ function walk(value: unknown, at: string, out: { path: string; before: string; a
   }
 }
 
-const CONTENT: Model<never>[] = [Product, Category, ProductCollection, Banner, Campaign, Page, Settings, MessageTemplate] as unknown as Model<never>[];
+const CONTENT: Model<never>[] = [Product, Category, ProductCollection, Banner, Campaign, Page, Settings, MessageTemplate, BlogPost, Faq] as unknown as Model<never>[];
 
 export async function scanStoredText(): Promise<TextFinding[]> {
   const findings: TextFinding[] = [];

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import { CompareTable } from '../components/CompareTable';
 import { CategoryGuide } from '../components/CategoryGuide';
 import { GuideLinks } from '../components/GuideLinks';
 import { ProductCard, ProductGridSkeleton } from '../components/ProductCard';
@@ -13,7 +14,7 @@ import { cloudinaryAt, responsiveImg } from '../lib/media';
 import { useApi, useCached } from '../lib/hooks';
 import { useSeo } from '../lib/useSeo';
 import { categoryFacts, seoCopy } from '../lib/seoCopy';
-import type { Category, Collection, Facets, Guide, ProductCardData } from '../lib/types';
+import type { Category, Collection, CompareRow, Facets, Guide, ProductCardData } from '../lib/types';
 import { storeCopy } from '../storefront/copy';
 import { TrustStrip } from '../storefront/TrustStrip';
 
@@ -136,7 +137,7 @@ function CategoryNav({ current }: { current?: string }) {
       </Link>
       {data.categories.map((cat) => (
         <Link key={cat._id} to={p(`/c/${cat.slug}`)} className="cx-catnav__item" aria-current={cat.slug === current ? 'page' : undefined}>
-          <span className="cx-catnav__media" aria-hidden="true">
+          <span className="cx-catnav__media">
             <img src={cloudinaryAt(cat.image?.url, 160) || placeholderFor(cat.slug)} alt="" loading="lazy" decoding="async" width={40} height={40} />
           </span>
           <span>{L(cat.name, lang)}</span>
@@ -165,7 +166,7 @@ export default function Shop({ mode, collectionSlug }: { mode: Mode; collectionS
   const colSlug = collectionSlug ?? (mode === 'collection' ? slug : undefined);
   const q = params.get('q') ?? '';
 
-  const cat = useApi<{ category: Category; facets: Facets; guides?: Guide[] }>(mode === 'category' && slug ? `/api/categories/${slug}` : null);
+  const cat = useApi<{ category: Category; facets: Facets; compare?: CompareRow[]; guides?: Guide[] }>(mode === 'category' && slug ? `/api/categories/${slug}` : null);
   const col = useApi<Collection>(colSlug ? `/api/collections/${colSlug}` : null);
 
   const query = useMemo(
@@ -318,9 +319,9 @@ export default function Shop({ mode, collectionSlug }: { mode: Mode; collectionS
             ) : null}
           </div>
           {visual ? (
-            <div className="cx-listhead__visual" aria-hidden="true">
-              <span className="cx-listhead__halo" />
-              <img {...responsiveImg(visual, '(max-width: 959px) 70vw, 36vw', [480, 800, 1200])} alt="" decoding="async" {...{ fetchpriority: 'high' }} />
+            <div className="cx-listhead__visual">
+              <span className="cx-listhead__halo" aria-hidden="true" />
+              <img {...responsiveImg(visual, '(max-width: 959px) 70vw, 36vw', [480, 800, 1200])} alt={title} decoding="async" {...{ fetchpriority: 'high' }} />
             </div>
           ) : null}
         </div>
@@ -419,6 +420,7 @@ export default function Shop({ mode, collectionSlug }: { mode: Mode; collectionS
           </section>
         </div>
       </div>
+      {mode === 'category' && !activeFilters ? <CompareTable rows={cat.data?.compare} /> : null}
       {mode === 'category' ? <CategoryGuide category={cat.data?.category} /> : null}
       {mode === 'category' ? <GuideLinks guides={cat.data?.guides} /> : null}
       {drawer ? (

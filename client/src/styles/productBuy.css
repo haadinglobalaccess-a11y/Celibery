@@ -163,3 +163,44 @@ html[data-theme='dark'] .cx-paywith li { color: var(--ink); }
 html[data-theme='dark'] .cx-paywith li { box-shadow: inset 0 0 0 1px var(--line); }
 html[data-theme='dark'] .cx-perks li { color: #4ade80; }
 html[data-theme='dark'] .cx-buy-more .cx-buy-more__wa { color: #4ade80; }
+
+/* "Arrives by …" under the price */
+.cx-perks li.cx-perks__eta {
+  color: var(--cx-ink, #111);
+}
+
+/* A category's comparison table (components/CompareTable.tsx) */
+.cx-compare {
+  margin-block: 48px;
+}
+.cx-compare__scroll {
+  margin-top: 20px;
+  overflow-x: auto;
+  border: 1px solid var(--cx-line, rgb(17 17 17 / 0.08));
+  border-radius: 16px;
+}
+.cx-compare table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+.cx-compare th,
+.cx-compare td {
+  padding: 12px 16px;
+  text-align: start;
+  vertical-align: top;
+  border-bottom: 1px solid var(--cx-line, rgb(17 17 17 / 0.08));
+}
+.cx-compare thead th {
+  font-size: 0.8125rem;
+  color: var(--cx-muted, #6b7280);
+  white-space: nowrap;
+}
+.cx-compare tbody th {
+  min-width: 180px;
+  font-weight: 600;
+}
+.cx-compare tbody tr:last-child > * {
+  border-bottom: 0;
+}

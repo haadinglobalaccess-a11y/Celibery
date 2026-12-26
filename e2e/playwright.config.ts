@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 4173;
+// Shards on one computer: give each its own E2E_PORT (own server and database) and all the same E2E_ADMIN_PASSWORD.
+const PORT = Number(process.env.E2E_PORT ?? 4173);
 
 export default defineConfig({
   testDir: '.',
@@ -9,8 +10,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  reporter: [['list'], ['html', { open: 'never', outputFolder: '../playwright-report' }]],
-  outputDir: '../test-results',
+  reporter: [['list'], ['html', { open: 'never', outputFolder: `../playwright-report${PORT === 4173 ? '' : `/${PORT}`}` }]],
+  outputDir: `../test-results/${PORT}`,
   use: {
     launchOptions: { channel: process.platform === 'win32' ? 'msedge' : undefined },
     baseURL: `http://localhost:${PORT}`,

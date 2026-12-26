@@ -58,7 +58,16 @@ const SITE_ORIGIN = (() => {
   }
 })();
 /** The page the server rendered for crawlers (modules/seo/prerender.ts): its extra head tags stay for it only. */
-const FIRST_PATH = typeof window !== 'undefined' ? window.location.pathname : '';
+const FIRST_PATH = (() => {
+  if (typeof document === 'undefined') return '';
+  // "/" shows the Arabic homepage, whose own address (/ar) is in the canonical link.
+  const ssr = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href;
+  try {
+    return ssr ? new URL(ssr).pathname : window.location.pathname;
+  } catch {
+    return window.location.pathname;
+  }
+})();
 
 /** Sets title, description, canonical, hreflang alternates, social preview tags and structured data. */
 export function useSeo(title: string, description?: string, opts: SeoOptions = {}) {

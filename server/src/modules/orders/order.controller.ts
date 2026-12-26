@@ -44,7 +44,7 @@ export async function quote(req: Request, res: Response) {
 
 export async function checkout(req: Request, res: Response) {
   const customerId = req.user?.type === 'customer' ? req.user.id : undefined;
-  const { order, accessToken, replayed } = await svc.createOrder(req.body, customerId);
+  const { order, accessToken, replayed } = await svc.createOrder(req.body, customerId, { ip: req.ip, userAgent: req.get('user-agent') });
   // The saved checkout becomes "converted" and points at this order (idempotent; never creates orders).
   await markConverted(req.body.draftToken, { customerId }, { _id: String(order._id), orderNumber: order.orderNumber });
   const view = svc.toCustomerOrder(order);

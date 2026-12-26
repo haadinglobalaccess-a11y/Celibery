@@ -178,12 +178,6 @@ const schema = z.object({
   EXCHANGE_RATE_REFRESH_MINUTES: z.coerce.number().int().min(15).max(10_080).default(360),
   /** Cached rates older than this are not used (the storefront shows SAR) while every provider is failing. */
   EXCHANGE_RATE_MAX_AGE_HOURS: z.coerce.number().int().min(1).max(720).default(168),
-  /** Header carrying the visitor's country set by a CDN in front of the app (e.g. cf-ipcountry). Never set it unless that proxy overwrites client values. Vercel's x-vercel-ip-country is used automatically on Vercel. */
-  GEO_COUNTRY_HEADER: z.string().default(''),
-  /** IP → country lookup used when no trusted header is available. HTTPS URL containing {ip}; "off" disables. Default https://api.country.is/{ip} (off in tests). */
-  GEO_IP_LOOKUP_URL: z.string().default(''),
-  /** Local development / tests only: pretend every visitor is in this country (ignored in production). */
-  GEO_DEV_COUNTRY: z.string().default(''),
 });
 
 const parsed = schema.safeParse(process.env);

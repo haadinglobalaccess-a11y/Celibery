@@ -30,7 +30,7 @@ export const EMAIL_RX = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 export type IntegrationDef = {
   key: IntegrationKey;
   label: string;
-  kind: 'payment' | 'shipping' | 'notification' | 'storage' | 'ai';
+  kind: 'payment' | 'shipping' | 'notification' | 'storage' | 'ai' | 'marketing';
   fields: FieldDef[];
   /** Whether the server can test the credentials against the provider's API. */
   verifiable: boolean;
@@ -49,7 +49,7 @@ export type IntegrationDef = {
   verifyFields?: string[];
 };
 
-export const INTEGRATION_KEYS = ['moyasar', 'myfatoorah', 'tabby', 'imile', 'smtp', 'resend', 'whatsapp', 's3', 'gemini', 'openai', 'anthropic', 'openrouter', 'groq', 'custom'] as const;
+export const INTEGRATION_KEYS = ['moyasar', 'myfatoorah', 'tabby', 'imile', 'smtp', 'resend', 'whatsapp', 's3', 'meta_capi', 'tiktok_events', 'snap_capi', 'gemini', 'openai', 'anthropic', 'openrouter', 'groq', 'custom'] as const;
 /** LLM providers (modules/ai/llm): same keys as the AI provider registry. */
 export const AI_INTEGRATION_KEYS = ['gemini', 'openai', 'anthropic', 'openrouter', 'groq', 'custom'] as const;
 export type IntegrationKey = (typeof INTEGRATION_KEYS)[number];
@@ -67,6 +67,24 @@ function aiDef(key: (typeof AI_INTEGRATION_KEYS)[number], label: string, docsUrl
     fields: [
       { key: 'apiKey', label: `${label} API key`, secret: true, required: true, hint: keyHint, maxLength: 1000 },
       { key: 'model', label: 'Model', secret: false, required: false, hint: modelHint, maxLength: 120 },
+    ],
+  };
+}
+
+/** Server-side purchase reporting (modules/tracking/conversions.ts). Not testable without creating an event: use the test event code. */
+function conversionsDef(key: 'meta_capi' | 'tiktok_events' | 'snap_capi', label: string, docsUrl: string, tokenHint: string): IntegrationDef {
+  return {
+    key,
+    label,
+    kind: 'marketing',
+    verifiable: false,
+    inUse: true,
+    singleMode: true,
+    docsUrl,
+    verifyFields: ['accessToken'],
+    fields: [
+      { key: 'accessToken', label: 'Access token', secret: true, required: true, hint: tokenHint, maxLength: 1500 },
+      { key: 'testEventCode', label: 'Test event code (only while testing)', secret: false, required: false, hint: 'From the platform’s “Test events” page. Remove it afterwards, or sales are not counted.', maxLength: 60 },
     ],
   };
 }
@@ -247,6 +265,9 @@ export const INTEGRATIONS: Record<IntegrationKey, IntegrationDef> = {
       { key: 'secretAccessKey', label: 'Secret access key', secret: true, required: true, maxLength: 128 },
     ],
   },
+  meta_capi: conversionsDef('meta_capi', 'Meta Conversions API (Facebook, Instagram)', 'https://developers.facebook.com/docs/marketing-api/conversions-api', 'Meta Events Manager → your pixel → Settings → Conversions API → Generate access token'),
+  tiktok_events: conversionsDef('tiktok_events', 'TikTok Events API', 'https://ads.tiktok.com/help/article/events-api', 'TikTok Ads Manager → Events → your pixel → Settings → Events API → Generate access token'),
+  snap_capi: conversionsDef('snap_capi', 'Snapchat Conversions API', 'https://developers.snap.com/marketing-api/Conversions-API/UsingTheAPI', 'Snapchat Ads Manager → Business settings → Conversions API tokens'),
   /**
    * LLM providers for the AI assistants (modules/ai/llm). Managed only here — never in source code
    * or .env — so a key can be replaced from the dashboard without a redeploy. Keys are encrypted at

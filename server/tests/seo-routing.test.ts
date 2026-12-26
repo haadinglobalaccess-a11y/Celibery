@@ -29,8 +29,42 @@ describe('HTTP status of storefront pages for people (no soft 404s)', () => {
       const r = await visit(p);
       expect(r.status, p).toBe(200);
       expect(r.text, p).toContain('<div id="root">');
-      expect(r.headers['x-robots-tag'], p).toBeUndefined();
+      // No question is published in this store and the product is a sample: real pages, kept out of the index.
+      expect(r.headers['x-robots-tag'], p).toMatch(['/en/faq', '/en/p/demo-power-bank-10000'].includes(p) ? /^noindex/ : /^index, follow/);
+      expect(r.headers['cache-control'], p).toBe('no-cache');
     }
+  });
+
+  it('people without JavaScript get the same page as crawlers: own title, language, canonical, data and text', async () => {
+    const en = (await visit('/en/p/demo-power-bank-10000')).text;
+    const product = await Product.findOne({ slug: 'demo-power-bank-10000' }).lean();
+    expect(en).toContain('<html lang="en" dir="ltr">');
+    expect(en).toContain(`<h1>${product!.name!.en}</h1>`);
+    expect(en).not.toContain('<title>CELIBERY</title>');
+    const bot = (await request(site).get('/en/p/demo-power-bank-10000').set('User-Agent', 'Googlebot/2.1')).text;
+    expect(bot).toBe(en);
+    // The app starts from the answers the API would give, so its first screen needs no request.
+    const data = JSON.parse(/id="celibery-page-data">([\s\S]*?)<\/script>/.exec(en)![1]) as Record<string, { data: unknown; meta?: unknown }>;
+    expect(Object.keys(data)).toEqual(['/api/settings/public', '/api/categories', '/api/products/demo-power-bank-10000']);
+    for (const path of ['/en/c/power-banks', '/ar/shop', '/en/faq', '/en/blog']) {
+      const page = JSON.parse(/id="celibery-page-data">([\s\S]*?)<\/script>/.exec((await visit(path)).text)![1]) as typeof data;
+      expect(Object.keys(page).length, path).toBeGreaterThan(2);
+      for (const [api, answer] of Object.entries(page)) {
+        const { ok: _ok, ...live } = (await visit(api)).body as { ok: boolean };
+        expect(answer, api).toEqual(live);
+      }
+    }
+    const home = (await visit('/')).text;
+    expect(home).toContain('<html lang="ar" dir="rtl">');
+    expect(home).toMatch(/<link rel="canonical" href="[^"]+\/ar">/);
+    expect(home).toContain('id="celibery-home-data"');
+  });
+
+  it('customer pages keep an empty app root (the app draws them), in the right language', async () => {
+    const r = await visit('/en/cart');
+    expect(r.text).toContain('<html lang="en" dir="ltr">');
+    expect(r.text).toContain('<div id="root"></div>');
+    expect(r.text).toContain('<meta name="robots" content="noindex, follow">');
   });
 
   it('unknown addresses and missing products, categories, articles and pages answer 404 (still the app page)', async () => {

@@ -91,6 +91,7 @@ export function ProductReviews({ slug, summary }: { slug: string; summary: Summa
       <div className="container cx-split">
         <div>
           <span className="cx-eyebrow">{t.product.reviews}</span>
+          <span id="reviews" />
           <h2 id="cx-reviews-title" className="cx-display">
             {r.title}
           </h2>

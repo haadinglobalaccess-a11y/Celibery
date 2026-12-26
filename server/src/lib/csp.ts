@@ -13,6 +13,8 @@
  *  - frames: YouTube (privacy-enhanced domain) and Vimeo players for hero/banner videos, plus
  *    Facebook's embedded video player for the homepage video showcase;
  *  - connections: own API, plus the media bucket origin for direct admin uploads;
+ *  - tracking: Google Analytics, Meta, TikTok and Snapchat tags on store pages (never in the admin),
+ *    loaded only when their IDs are set in Admin → Settings → SEO and the visitor agreed;
  *  - payments use full-page redirects to the gateway's hosted page, so no gateway origin is needed.
  * No dependencies — unit tested.
  */
@@ -24,6 +26,8 @@ export type CspOptions = {
   /** false for <meta> delivery, which ignores frame-ancestors / report-uri. */
   headerOnlyDirectives?: boolean;
   upgradeInsecureRequests?: boolean;
+  /** Store pages: allow the measurement tags below. */
+  tracking?: boolean;
 };
 
 export const CSP_SOURCES = {
@@ -31,6 +35,16 @@ export const CSP_SOURCES = {
   fontsFiles: 'https://fonts.gstatic.com',
   playerScripts: ['https://www.youtube.com', 'https://s.ytimg.com', 'https://player.vimeo.com'],
   frames: ['https://www.youtube-nocookie.com', 'https://player.vimeo.com', 'https://www.facebook.com'],
+  tracking: {
+    scripts: ['https://www.googletagmanager.com', 'https://connect.facebook.net', 'https://analytics.tiktok.com', 'https://sc-static.net'],
+    connect: [
+      'https://www.googletagmanager.com', 'https://*.google-analytics.com', 'https://*.analytics.google.com', 'https://analytics.google.com',
+      'https://www.facebook.com', 'https://connect.facebook.net',
+      'https://analytics.tiktok.com', 'https://*.tiktokw.us',
+      'https://tr.snapchat.com', 'https://sc-static.net',
+    ],
+    frames: ['https://tr.snapchat.com'],
+  },
 };
 
 const ORIGIN = /^https:\/\/[a-z0-9.-]+(?::\d{2,5})?$|^https:\/\/\*\.[a-z0-9.-]+$/i;
@@ -59,15 +73,16 @@ export function dsnOrigin(dsn: string | undefined | null): string | null {
 }
 
 export function cspDirectives(opts: CspOptions = {}): Record<string, string[]> {
+  const tags = opts.tracking ? CSP_SOURCES.tracking : { scripts: [], connect: [], frames: [] };
   const d: Record<string, string[]> = {
     'default-src': ["'self'"],
-    'script-src': ["'self'", ...CSP_SOURCES.playerScripts],
+    'script-src': ["'self'", ...CSP_SOURCES.playerScripts, ...tags.scripts],
     'style-src': ["'self'", CSP_SOURCES.fontsCss],
     'font-src': ["'self'", CSP_SOURCES.fontsFiles, 'data:'],
     'img-src': ["'self'", 'data:', 'blob:', 'https:'],
     'media-src': ["'self'", 'blob:', 'https:'],
-    'connect-src': ["'self'", ...sanitizeOrigins(opts.connectSrc ?? [])],
-    'frame-src': [...CSP_SOURCES.frames],
+    'connect-src': ["'self'", ...tags.connect, ...sanitizeOrigins(opts.connectSrc ?? [])],
+    'frame-src': [...CSP_SOURCES.frames, ...tags.frames],
     'worker-src': ["'self'", 'blob:'],
     'manifest-src': ["'self'"],
     'object-src': ["'none'"],

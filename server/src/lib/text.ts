@@ -108,11 +108,21 @@ export function htmlToText(html: string): string {
     .replace(/<[^>]*>/g, '');
 }
 
+/**
+ * The brand in Arabic has one spelling, سيليبري (header, FAQ, policies). Product texts were entered with
+ * a second one: search engines and AI assistants read that as another brand.
+ */
+const OLD_BRAND = /\u0633\u0644\u064a\u0628\u0631\u064a/g;
+export const BRAND_AR = '\u0633\u064a\u0644\u064a\u0628\u0631\u064a';
+export const brandSpelling = (s: string) => s.replace(OLD_BRAND, BRAND_AR);
+/** Search text: either spelling finds products saved with the other one. */
+export const brandSearch = (s: string) => brandSpelling(s).replaceAll(BRAND_AR, '\u0633\u064a?\u0644\u064a\u0628\u0631\u064a');
+
 /** Multi-line description text: paragraphs, "- " lists, "### " headings and **bold** survive. */
 export function cleanRichText(input: string | null | undefined): string {
   if (!input) return '';
   // Repair encoding first: in damaged Arabic, U+00AD is half of a letter (ح = D8 AD), not a soft hyphen.
-  let s = repairMojibake(String(input).replace(/\r\n?/g, '\n'));
+  let s = brandSpelling(repairMojibake(String(input).replace(/\r\n?/g, '\n')));
   s = s.replace(/[\ufeff\u200b\u00ad]/g, '');
   if (HAS_TAG.test(s)) s = htmlToText(s);
   s = decodeEntities(s).replace(/\u00a0/g, ' ');
@@ -143,6 +153,8 @@ export function cleanLineText(input: string | null | undefined): string {
 
 type Loc = { ar?: string | null; en?: string | null } | null | undefined;
 export const cleanLocRich = (v: Loc) => ({ ar: cleanRichText(v?.ar), en: cleanRichText(v?.en) });
+/** Only the brand spelling, for text that is otherwise kept as stored. */
+export const brandLoc = (v: Loc) => ({ ar: brandSpelling(v?.ar ?? ''), en: v?.en ?? '' });
 export const cleanLocLine = (v: Loc) => ({ ar: cleanLineText(v?.ar), en: cleanLineText(v?.en) });
 
 /** True when text contains U+FFFD: characters already lost before they reached the store (not repairable). */

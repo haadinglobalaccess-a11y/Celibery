@@ -39,6 +39,9 @@ export type ProductCardData = {
   attributes?: { capacityMah?: number; powerW?: number; connectors?: string[]; color?: { key: string; name: Localized; hex?: string } };
 };
 
+/** One row of a category's comparison table (server catalog.service.ts → compareRows). */
+export type CompareRow = { slug: string; name: Localized; price: number; available: boolean; capacityMah: number | null; powerW: number | null; connectors: string[]; ports: Localized | null; weight: Localized | null; flight: 'cabin' | 'approval' | 'no' | null };
+
 export type Guide = { slug: string; title: Localized; excerpt?: Localized };
 
 export type ProductDetail = ProductCardData & {
@@ -46,6 +49,7 @@ export type ProductDetail = ProductCardData & {
   guides?: Guide[];
   description: Localized;
   specs: { label: Localized; value: Localized }[];
+  gtin?: string;
   warrantyMonths: number;
   related: ProductCardData[];
   bundles: ProductCardData[];
@@ -199,6 +203,10 @@ export type PublicSettings = {
     shippingAvailable?: boolean;
     courierName: string;
     estimatedDelivery: Localized;
+    deliveryDaysMin?: number | null;
+    deliveryDaysMax?: number | null;
+    returnsEnabled?: boolean;
+    returnWindowDays?: number;
     warrantyEnabled: boolean;
     warrantyMonths: number;
     maxQuantityPerItem: number;
@@ -207,6 +215,8 @@ export type PublicSettings = {
   reviewsEnabled: boolean;
   checkoutRecovery?: { enabled: boolean };
   seo?: { title?: Localized; description?: Localized };
+  /** Measurement tag IDs (Admin → Settings → SEO); empty = off. */
+  tracking?: { ga4Id: string; metaPixelId: string; tiktokPixelId: string; snapPixelId: string; askConsent: boolean };
   announcement?: { enabled: boolean; text: Localized; link: string };
   /** Storefront Customer Support assistant (Admin → Customer Support). */
   supportChat?: {

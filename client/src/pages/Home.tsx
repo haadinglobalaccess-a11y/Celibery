@@ -73,6 +73,10 @@ function useAfterFirstPaint(heroShown: boolean) {
   return ready;
 }
 
+/** Short and share links only redirect, so they do not identify a profile. Same rule as the server's organizationLd (seo/prerender.ts). */
+const isProfileUrl = (v: unknown): v is string =>
+  typeof v === 'string' && /^https?:\/\//.test(v) && !/^https?:\/\/(vm|vt)\.tiktok\.com|^https?:\/\/([a-z]+\.)*tiktok\.com\/t\/|^https?:\/\/([a-z]+\.)*facebook\.com\/share|^https?:\/\/(fb\.me|t\.co|youtu\.be|bit\.ly)\//i.test(v);
+
 /**
  * Homepage — the approved cinematic Hero (unchanged, Admin-controlled) followed by the CELIBERY
  * editorial campaign architecture. Every section reads /api/home; nothing is hard-coded.
@@ -85,7 +89,7 @@ export default function Home() {
   const settings = useSettings();
   const b = settings?.business;
   const logo = absoluteUrl(settings?.brand?.logoUrl);
-  const sameAs = Object.values(b?.social ?? {}).filter((v) => typeof v === 'string' && /^https?:\/\//.test(v));
+  const sameAs = Object.values(b?.social ?? {}).filter(isProfileUrl);
   // Organization data comes only from Admin → Settings; empty fields are left out, never invented.
   const orgLd = settings
     ? {

@@ -9,6 +9,7 @@ import { randomToken, sha256 } from '../../lib/tokens';
 import { cleanLocLine } from '../../lib/text';
 import { notifyOrder } from '../../integrations/notifications';
 import { queueOrderConfirmation } from '../../integrations/notifications/order-confirmation';
+import { reportPurchase } from '../tracking/conversions';
 import type { OrderEvent } from '../../integrations/notifications/templates';
 import { manualCourier } from '../../integrations/shipping';
 import {
@@ -359,7 +360,7 @@ async function writeMovements(
  * consumes the discount, and persists the order — in one transaction when available.
  * Idempotent: replaying the same idempotencyKey returns the original order.
  */
-export async function createOrder(input: CheckoutInput, customerId?: string) {
+export async function createOrder(input: CheckoutInput, customerId?: string, visitor: { ip?: string; userAgent?: string } = {}) {
   const existing = await Order.findOne({ idempotencyKey: input.idempotencyKey }).lean();
   if (existing) {
     if (existing.contact.email !== input.contact.email) throw conflict('IDEMPOTENCY_CONFLICT', 'This checkout request was already used');
@@ -447,6 +448,7 @@ export async function createOrder(input: CheckoutInput, customerId?: string) {
           lang: input.lang,
           contact: input.contact,
           shippingAddress: input.shippingAddress,
+          ...(input.tracking ? { marketing: { ...input.tracking, ip: visitor.ip, userAgent: visitor.userAgent?.slice(0, 500) } } : {}),
           items: q.lines.map((l) => ({
             product: l.productId,
             sku: l.sku,
@@ -527,6 +529,7 @@ export async function createOrder(input: CheckoutInput, customerId?: string) {
     void notifyOrder(plain, 'order_placed', orderLink(plain, accessToken));
     // Order confirmation email + prepared WhatsApp message (online payments: once the payment is confirmed).
     void queueOrderConfirmation(plain._id, { link: orderLink(plain, accessToken) });
+    void reportPurchase(plain._id);
     void watchCodVolume();
   }
   return { order: plain, accessToken, replayed: false };

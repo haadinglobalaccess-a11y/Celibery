@@ -35,6 +35,7 @@ test.describe.serial('production readiness', () => {
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', /\| CELIBERY$/);
     // Every seeded product is sample data: no structured offer may be published for it.
     await expect(page.locator('#celibery-page-ld')).toHaveCount(0);
+    expect((await page.locator('#celibery-ssr-ld').allTextContents()).join('')).not.toMatch(/"@type":"(Product|Offer)"/);
 
     await login(page);
     const on = await page.request.put('/api/admin/settings', { headers: H, data: { reviews: { enabled: true } } });
@@ -61,9 +62,12 @@ test.describe.serial('production readiness', () => {
     // An admin homepage title is used as written (it already names the store): no " | CELIBERY" suffix.
     await expect(page).toHaveTitle('CELIBERY Store');
     await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', 'Chargers and power banks in Saudi Arabia.');
-    const ld = JSON.parse((await page.locator('#celibery-page-ld').textContent()) ?? '{}');
-    expect(ld['@type']).toBe('Organization');
-    expect(ld.url).toMatch(/\/en$/);
+    // Structured data comes from the server on the first page; the app must not add a second copy.
+    const { '@graph': graph } = JSON.parse((await page.locator('#celibery-ssr-ld').textContent()) ?? '{}') as { '@graph': Record<string, unknown>[] };
+    const orgs = graph.filter((n) => [n['@type']].flat().some((t) => t === 'Organization' || t === 'OnlineStore'));
+    expect(orgs).toHaveLength(1);
+    expect(String(orgs[0].url)).toMatch(/^https?:\/\//);
+    await expect(page.locator('#celibery-page-ld')).toHaveCount(0);
   });
 
   test('admin exports products as CSV', async ({ page }) => {

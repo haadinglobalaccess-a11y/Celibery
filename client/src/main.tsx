@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
-import App from './App';
+import App, { preloadPage } from './App';
 import { installErrorReporting } from './lib/errorReporting';
 import { cachedGet } from './lib/hooks';
 import { installPrefetch } from './lib/prefetch';
@@ -27,6 +27,7 @@ import './styles/ugreen.css';
 import './styles/mobile.css';
 import './styles/perf.css';
 import './styles/theme.css';
+import './styles/ssr.css';
 
 // Start the first page's data requests now, in parallel with React's first render, instead of from
 // the components' effects after it (the requests are shared through cachedGet, never sent twice).
@@ -48,24 +49,40 @@ installErrorReporting();
 // Brand fonts load without blocking first paint (index.html marks the stylesheet media="print").
 document.querySelector('link[data-brand-fonts]')?.setAttribute('media', 'all');
 
-// Display currency: detection + rates load in the background (never blocks the first paint). The
+// Display currency: rates load in the background (never blocks the first paint). The
 // admin dashboard always works in SAR and does not need it.
 if (!window.location.pathname.startsWith('/admin')) initCurrency();
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <BrowserRouter>
-      <SettingsProvider>
-        <AuthProvider>
-          <CartProvider>
-            <WishlistProvider>
-              <ToastProvider>
-                <App />
-              </ToastProvider>
-            </WishlistProvider>
-          </CartProvider>
-        </AuthProvider>
-      </SettingsProvider>
-    </BrowserRouter>
-  </StrictMode>,
-);
+/**
+ * Every public page arrives as real HTML (server/src/modules/seo/prerender.ts) with its data inside, and
+ * React takes over from it. The only thing that can be missing is the page's own chunk (blog, FAQ,
+ * policies): it is fetched first, for at most 2.5 s, so visitors never see text → spinner → text.
+ */
+const root = document.getElementById('root')!;
+// The first screen is already visible: no entrance animations over it (styles/ssr.css).
+if (root.childElementCount) {
+  document.documentElement.classList.add('from-ssr');
+  setTimeout(() => document.documentElement.classList.remove('from-ssr'), 4000);
+}
+const start = () =>
+  createRoot(root).render(
+    <StrictMode>
+      <BrowserRouter>
+        <SettingsProvider>
+          <AuthProvider>
+            <CartProvider>
+              <WishlistProvider>
+                <ToastProvider>
+                  <App />
+                </ToastProvider>
+              </WishlistProvider>
+            </CartProvider>
+          </AuthProvider>
+        </SettingsProvider>
+      </BrowserRouter>
+    </StrictMode>,
+  );
+
+const pageChunk = root.childElementCount ? preloadPage(window.location.pathname) : null;
+if (pageChunk) void Promise.race([pageChunk.catch(() => undefined), new Promise((done) => setTimeout(done, 2500))]).then(start);
+else start();

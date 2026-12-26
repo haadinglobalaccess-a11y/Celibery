@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
  * the file does not exist yet, written to) a baseline captured before an artwork change.
  */
 type Box = { x: number; y: number; w: number; h: number };
-type Measure = { name: string; button: Box; svg: Box; viewBox: string | null; stroke: string; strokeWidth: string; color: string };
+type Measure = { name: string; button: Box; svg: Box; labelEnd: number | null; viewBox: string | null; stroke: string; strokeWidth: string; color: string };
 
 async function measure(page: Page): Promise<Measure[]> {
   return page.evaluate(() => {
@@ -21,7 +21,10 @@ async function measure(page: Page): Promise<Measure[]> {
       .map((b) => {
         const svg = b.querySelector('svg')!;
         const cs = getComputedStyle(svg);
-        return { name: b.getAttribute('aria-label') ?? b.textContent?.trim() ?? '', button: r(b), svg: r(svg), viewBox: svg.getAttribute('viewBox'), stroke: cs.stroke, strokeWidth: svg.getAttribute('stroke-width') ?? '', color: cs.color };
+        // Phones: the search button also shows its name; icon and name are centred together.
+        const label = b.querySelector<HTMLElement>('.header__search-label');
+        const lb = label?.offsetParent ? label.getBoundingClientRect() : null;
+        return { name: b.getAttribute('aria-label') ?? b.textContent?.trim() ?? '', button: r(b), svg: r(svg), labelEnd: lb ? lb.right : null, viewBox: svg.getAttribute('viewBox'), stroke: cs.stroke, strokeWidth: svg.getAttribute('stroke-width') ?? '', color: cs.color };
       });
   });
 }
@@ -38,7 +41,8 @@ test('header icons keep size, grid, alignment and behaviour', async ({ page }, i
     expect(i.strokeWidth, i.name).toBe('1.8');
     expect(i.stroke, i.name).toBe(i.color); // currentColor: header colours unchanged
     // Centred in its button as before.
-    expect(Math.abs(i.svg.x + i.svg.w / 2 - (i.button.x + i.button.w / 2)), i.name).toBeLessThan(1);
+    const end = i.labelEnd ?? i.svg.x + i.svg.w;
+    expect(Math.abs((i.svg.x + end) / 2 - (i.button.x + i.button.w / 2)), i.name).toBeLessThan(1);
     expect(Math.abs(i.svg.y + i.svg.h / 2 - (i.button.y + i.button.h / 2)), i.name).toBeLessThan(1);
   }
   // Header height recorded with the icons.

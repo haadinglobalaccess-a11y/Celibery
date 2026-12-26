@@ -70,7 +70,7 @@ Railway's own hostname `*.up.railway.app` stays reachable, and Railway has no IP
 5. Rotate the secret: change the Transform Rule and the Railway variable together (seconds of 403 in between; do it at a quiet time).
 
 ## 7. Geo header (removes a third-party call)
-Set `GEO_COUNTRY_HEADER=cf-ipcountry`. The currency picker then uses Cloudflare's country header, and visitor IPs are no longer sent to `api.country.is` (L-07).
+Nothing to set for the visitor's country: prices are always SAR until the visitor picks another currency, and visitor IPs are never sent to a lookup service (L-07).
 
 ## 8. Test checklist (run after every rule change)
 - [ ] Storefront home, product, search (ar and en) on desktop and mobile

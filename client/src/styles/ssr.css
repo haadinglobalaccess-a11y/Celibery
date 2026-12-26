@@ -1,0 +1,65 @@
+/* =====================================================================
+   Server-rendered pages (server/src/modules/seo/prerender.ts): the HTML every visitor gets first.
+   It uses the storefront's own header and hero classes, plus the few rules below, so the page is
+   readable and in the store's look during the moment before the app takes over (and for anyone
+   without JavaScript).
+   ===================================================================== */
+.ssr-head .header__bar { justify-content: space-between; }
+.ssr-nav ul { display: flex; gap: 4px 20px; margin: 0; padding: 0; list-style: none; font-size: 0.9rem; font-weight: 600; }
+.ssr-nav a { display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; }
+.ssr-nav { flex: 1; overflow: hidden; margin-inline: 28px; }
+@media (max-width: 959px) { .ssr-nav { display: none; } }
+
+.ssr-main { min-height: 100vh; padding-bottom: 64px; }
+.ssr-main > .container { padding-block: 24px; }
+.ssr-main h1 { margin: 12px 0 16px; font-size: var(--fs-3xl); line-height: 1.2; }
+.ssr-main h2 { margin: 40px 0 14px; font-size: var(--fs-2xl); line-height: 1.25; }
+.ssr-main h3 { margin: 22px 0 6px; font-size: var(--fs-lg); }
+.ssr-main p { max-width: 75ch; }
+.ssr-main a { color: var(--accent-text); }
+.ssr-main section ul:not(.seo-products), .ssr-main article ul { padding-inline-start: 20px; }
+.ssr-main li { margin-block: 4px; }
+.ssr-main table { width: 100%; max-width: 760px; border-collapse: collapse; }
+.ssr-main :is(th, td) { padding: 10px 12px; border-bottom: var(--border); text-align: start; vertical-align: top; }
+
+.ssr-main .campaign-copy h1 { margin: 0 0 14px; font-size: 0.95rem; font-weight: 600; line-height: 1.5; opacity: 0.85; }
+.ssr-main .campaign-copy > *, .from-ssr .campaign-copy > *, .from-ssr .page, .from-ssr .campaign-slide, .from-ssr .campaign-slide img { animation: none; transition: none; }
+
+.ssr-crumbs ol { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); }
+.ssr-crumbs li + li::before { content: '/'; margin-inline-end: 8px; color: var(--muted-2); }
+.ssr-crumbs a { color: var(--muted); }
+
+.ssr-main .seo-products { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; margin: 16px 0 0; padding: 0; list-style: none; }
+@media (min-width: 768px) { .ssr-main .seo-products { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; } }
+@media (min-width: 1280px) { .ssr-main .seo-products { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.seo-products li { margin: 0; }
+.seo-products a { display: block; color: var(--ink); font-weight: 600; font-size: 0.95rem; line-height: 1.45; }
+.seo-products img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; margin-bottom: 10px; border-radius: 16px; background: var(--surface); }
+.seo-price { display: block; margin-top: 4px; font-weight: 700; }
+.seo-text { display: block; margin-top: 4px; font-size: var(--fs-sm); color: var(--muted); }
+
+.ssr-gallery { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+.ssr-gallery img { width: 72px; height: 72px; object-fit: contain; border-radius: 12px; background: var(--surface); }
+.ssr-gallery img:first-child { flex: 0 0 100%; width: 100%; height: auto; aspect-ratio: 1; max-height: 620px; border-radius: 20px; }
+@media (min-width: 900px) {
+  .ssr-main--product > .container { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 48px; align-content: start; }
+  .ssr-main--product .ssr-crumbs { grid-column: 1 / -1; }
+  .ssr-main--product .ssr-gallery { grid-column: 1; grid-row: 2 / span 12; align-content: flex-start; }
+  .ssr-main--product > .container > :not(.ssr-gallery, .ssr-crumbs) { grid-column: 2; }
+}
+
+.ssr-foot { padding: 32px 20px 96px; background: var(--dark); color: var(--on-dark-muted); text-align: center; font-size: var(--fs-sm); }
+.ssr-foot ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 20px; margin: 0 0 16px; padding: 0; list-style: none; }
+.ssr-foot a { color: var(--on-dark); }
+
+/* Cookie question (components/Tracking.tsx): above the phone buy bar, never over the whole screen. */
+.consent { position: fixed; z-index: 70; inset-inline: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; max-width: 720px; margin-inline: auto; padding: 14px 18px; border: var(--border); border-radius: 16px; background: var(--paper); color: var(--ink); box-shadow: var(--shadow-lg); font-size: var(--fs-sm); }
+.consent p { flex: 1 1 280px; margin: 0; }
+.consent a { text-decoration: underline; }
+.consent__actions { display: flex; gap: 8px; }
+.consent__actions button { min-height: 44px; }
+@media (max-width: 959px) { body:has(.has-sticky-buy) .consent { bottom: calc(88px + env(safe-area-inset-bottom)); } }
+.footer__cookies { min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.seo-table { overflow-x: auto; }
+.seo-table table { min-width: 640px; border-collapse: collapse; }
+.seo-table th, .seo-table td { padding: 10px 14px; text-align: start; vertical-align: top; border-bottom: 1px solid rgb(17 17 17 / 0.1); }

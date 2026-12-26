@@ -1142,7 +1142,7 @@ details.acc > div {
   }
 }
 
-/* AI support launcher (panel styles: support/support.css, lazy). Stacks above the WhatsApp button. */
+/* AI support launcher (panel styles: support/support.css, lazy). The one floating button: it replaces the WhatsApp button while the chat is on. */
 .sc-fab {
   --sc-base: calc(var(--s-5) + env(safe-area-inset-bottom));
   position: fixed;
@@ -1167,9 +1167,6 @@ details.acc > div {
 }
 .sc-fab:hover {
   transform: scale(1.06);
-}
-.sc-fab--stacked {
-  bottom: calc(var(--sc-base) + 68px);
 }
 .sc-fab--raised {
   --sc-base: calc(96px + env(safe-area-inset-bottom));

@@ -7,9 +7,11 @@ import { useI18n } from '../i18n/I18n';
 import { errorText } from '../lib/apiErrors';
 import { ApiError, get, post, qs } from '../lib/api';
 import { formatPrice } from '../lib/format';
+import { trackPurchase, trackingActive } from '../lib/tracking';
 import { useSeo } from '../lib/useSeo';
+import { useSettings } from '../state/settings';
 import type { OrderView } from '../lib/types';
-import { tokenFor } from './Checkout';
+import { rememberOrder, tokenFor } from './Checkout';
 import { OrderReturns } from '../components/OrderReturns';
 
 /** Payment return page: asks the SERVER to verify the payment with the gateway. */
@@ -47,6 +49,16 @@ export function CheckoutReturn() {
       clearTimeout(timer);
     };
   }, [orderNumber, token, params]);
+
+  // A confirmed order (paid, or cash on delivery) is a sale; payments of the test gateway are not.
+  const settings = useSettings();
+  useEffect(() => {
+    if (!order || !settings) return;
+    const sold = order.paymentStatus === 'cod_pending' || (order.paymentStatus === 'paid' && !settings.payments.sandbox);
+    if (!sold || !trackingActive()) return;
+    rememberOrder(order.orderNumber, token); // the page still opens after the token leaves the address bar
+    trackPurchase(order.orderNumber, order.items.map((i) => ({ id: i.sku ?? i.slug ?? '', name: i.name.en, price: i.unitPrice ?? 0, quantity: i.quantity })), order.total);
+  }, [order, settings, token]);
 
   const retry = async () => {
     setRetrying(true);

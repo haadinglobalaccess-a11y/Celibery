@@ -6,7 +6,7 @@ import { __resetRatesForTests, __setRatesFetchForTests } from '../src/modules/cu
 import { address, client, contact, uid, useDatabase } from './helpers';
 
 /**
- * Display currency end to end through the real API: detection + rates for the storefront, and proof
+ * Display currency end to end through the real API: rates for the storefront, and proof
  * that it changes nothing about stored prices, quotes, orders or payment amounts (all SAR).
  */
 useDatabase();
@@ -17,7 +17,6 @@ let providerUp = true;
 
 beforeAll(() => {
   mutableEnv.EXCHANGE_RATE_API_URL = 'https://rates.test/{base}';
-  mutableEnv.GEO_COUNTRY_HEADER = 'x-test-country'; // stands in for a trusted CDN header
   __setRatesFetchForTests(() =>
     providerUp
       ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ result: 'success', base_code: 'SAR', rates: RATES }) })
@@ -29,36 +28,27 @@ afterEach(() => {
 });
 afterAll(() => {
   mutableEnv.EXCHANGE_RATE_API_URL = '';
-  mutableEnv.GEO_COUNTRY_HEADER = '';
   __setRatesFetchForTests(null);
   __resetRatesForTests();
 });
 
 const context = (country?: string) => {
   const r = c.get('/api/currency/context');
-  return country ? r.set('X-Test-Country', country) : r;
+  return country ? r.set('cf-ipcountry', country).set('x-vercel-ip-country', country) : r;
 };
 
 describe('GET /api/currency/context', () => {
-  it.each([
-    ['PK', 'PKR'], ['US', 'USD'], ['SA', 'SAR'], ['AE', 'AED'], ['GB', 'GBP'], ['DE', 'EUR'],
-    ['IN', 'INR'], ['KW', 'KWD'], ['QA', 'QAR'], ['BH', 'BHD'], ['OM', 'OMR'],
-  ])('visitor from %s gets %s', async (country, currency) => {
-    const r = await context(country);
-    expect(r.status).toBe(200);
-    expect(r.body.data).toMatchObject({ base: 'SAR', country, countrySource: 'header', currency });
-    expect(r.body.data.rates[currency]).toBeGreaterThan(0);
-    expect(r.headers['cache-control']).toContain('no-store'); // varies per visitor: never shared-cached
-  });
-
-  it('detection failure → SAR', async () => {
+  it('offers SAR, the Gulf currencies and USD only', async () => {
     const r = await context();
-    expect(r.body.data).toMatchObject({ country: null, currency: 'SAR' });
+    expect(r.status).toBe(200);
+    expect(Object.keys(r.body.data.rates)).toEqual(['SAR', 'AED', 'KWD', 'QAR', 'BHD', 'OMR', 'USD']);
   });
 
-  it('unsupported country → SAR', async () => {
-    const r = await context('AQ');
-    expect(r.body.data).toMatchObject({ country: 'AQ', currency: 'SAR' });
+  it('is the same wherever the visitor is: no country, no automatic currency', async () => {
+    const home = await context('SA');
+    for (const country of ['PK', 'US', 'KW']) expect((await context(country)).body.data).toEqual(home.body.data);
+    expect(home.body.data).not.toHaveProperty('country');
+    expect(home.body.data).not.toHaveProperty('currency');
   });
 
   it('persists rates and keeps serving them while the provider is down (new instance, cold memory)', async () => {
@@ -69,7 +59,6 @@ describe('GET /api/currency/context', () => {
     __resetRatesForTests(); // a fresh serverless instance
     providerUp = false;
     const r = await context('US');
-    expect(r.body.data.currency).toBe('USD');
     expect(r.body.data.rates.USD).toBe(0.2667);
   });
 
@@ -78,7 +67,7 @@ describe('GET /api/currency/context', () => {
     __resetRatesForTests();
     providerUp = false;
     const r = await context('PK');
-    expect(r.body.data).toMatchObject({ currency: 'SAR', rates: { SAR: 1 }, ratesUpdatedAt: null });
+    expect(r.body.data).toMatchObject({ rates: { SAR: 1 }, ratesUpdatedAt: null });
   });
 });
 
@@ -90,12 +79,12 @@ describe('display currency never touches prices, orders or payments', () => {
     expect(after).toEqual(before);
 
     const prod = (await Product.findOne({ sku: 'DEMO-PB-10K' }).lean())!;
-    const q = await c.post('/api/cart/quote').set('X-Test-Country', 'PK').send({ items: [{ productId: String(prod._id), quantity: 2 }] });
+    const q = await c.post('/api/cart/quote').set('cf-ipcountry', 'PK').send({ items: [{ productId: String(prod._id), quantity: 2 }] });
     expect(q.body.data.subtotal).toBe(prod.price * 2);
 
     const r = await c
       .post('/api/checkout')
-      .set('X-Test-Country', 'US')
+      .set('cf-ipcountry', 'US')
       .send({ idempotencyKey: uid(), items: [{ productId: String(prod._id), quantity: 2 }], contact, shippingAddress: address, paymentMethod: 'card', lang: 'en' });
     expect(r.status).toBe(201);
     const order = (await Order.findOne({ orderNumber: r.body.data.order.orderNumber }).lean())!;

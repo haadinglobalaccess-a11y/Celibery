@@ -54,10 +54,24 @@ const productVideo = z.object({
 const sar = z.number().min(0).max(1_000_000); // input in SAR, stored in halalas
 const hex = z.string().trim().regex(/^(#[0-9a-fA-F]{6})?$/, 'Use a hex colour like #1A2B3C');
 
+/** Barcode number (GTIN-8, 12, 13 or 14) with a correct check digit; empty = none. */
+export function validGtin(s: string): boolean {
+  if (!/^(\d{8}|\d{12,14})$/.test(s)) return false;
+  const digits = [...s].map(Number);
+  const check = digits.pop()!;
+  const sum = digits.reverse().reduce((t, d, i) => t + d * (i % 2 ? 1 : 3), 0);
+  return (10 - (sum % 10)) % 10 === check;
+}
+const gtin = z
+  .string()
+  .transform((s) => s.replace(/[\s-]/g, ''))
+  .refine((s) => s === '' || validGtin(s), 'This barcode number is not valid. Type the 8, 12, 13 or 14 digits printed under the barcode.');
+
 export const productInput = z.object({
   slug,
   sku: z.string().trim().toUpperCase().min(2).max(60),
   model: z.string().trim().max(80).default(''),
+  gtin: gtin.default(''),
   // Product text is normalised on save (lib/text.ts): no HTML, entities, encoding damage or stray markup.
   name: requiredLocalized.transform(cleanLocLine),
   shortDescription: localizedShort.transform(cleanLocLine).default({ ar: '', en: '' }),

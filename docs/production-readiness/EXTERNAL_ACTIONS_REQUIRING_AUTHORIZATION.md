@@ -13,7 +13,7 @@ None of these were done. Each needs the owner's explicit, written go-ahead (an e
 | A-7 | Deploy the single-service Railway app (`SERVE_CLIENT=1`) and retire `vite preview` | Production deploy / hosting change | D | — | Yes (rollback) |
 | A-8 | Add the custom domain to Cloudflare, **change nameservers at the registrar**, enable DNSSEC | DNS / registrar | O (registrar), D (Cloudflare) | $0–25/mo | Yes, with care (DNS doc §E) |
 | A-9 | Registrar hardening: MFA, transfer lock, auto-renew, multi-year renewal, backup card | Registrar | O | renewal fee | Yes |
-| A-10 | Cloudflare WAF, rate-limit, cache and Transform rules; `ORIGIN_SHARED_SECRET`; `TRUST_PROXY_HOPS=2`; `GEO_COUNTRY_HEADER=cf-ipcountry` | Network / production env | D | — | Yes |
+| A-10 | Cloudflare WAF, rate-limit, cache and Transform rules; `ORIGIN_SHARED_SECRET`; `TRUST_PROXY_HOPS=2` | Network / production env | D | — | Yes |
 | A-11 | Update the gateway webhook URLs to the custom domain | Payment configuration | D/O | — | Yes |
 | A-12 | Nightly off-provider backup job (read-only DB user, write-only bucket key, age key pair) | DB access / paid storage | D (O holds the private key) | ≈ $1–5/mo | Yes |
 | A-13 | Restore drill into a scratch cluster | DB | D | a few $ for hours of an M10 | Yes |

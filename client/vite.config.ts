@@ -23,7 +23,7 @@ function cspPlugin(mode: string): Plugin {
     }
   }
   const apiOrigin = env.VITE_API_BASE_URL ? new URL(env.VITE_API_BASE_URL).origin : null;
-  const policy = buildCsp({ connectSrc: [uploadOrigin, apiOrigin, dsnOrigin(env.VITE_SENTRY_DSN), env.CSP_CONNECT_SRC], headerOnlyDirectives: false });
+  const policy = buildCsp({ connectSrc: [uploadOrigin, apiOrigin, dsnOrigin(env.VITE_SENTRY_DSN), env.CSP_CONNECT_SRC], headerOnlyDirectives: false, tracking: true });
   return {
     name: 'celibery-csp',
     apply: 'build',

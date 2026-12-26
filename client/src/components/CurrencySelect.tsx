@@ -5,7 +5,7 @@ import { setCurrency, useCurrency } from '../state/currency';
 /**
  * Header currency selector: a small pill showing the current code (same look as the language
  * switch), with a native <select> over it, so it opens the platform picker on phones and is fully
- * keyboard/screen-reader accessible. No "Automatic by country" line: the country currency is the default.
+ * keyboard/screen-reader accessible. SAR until the customer picks another one.
  */
 export function CurrencySelect() {
   const { t, lang } = useI18n();
@@ -26,7 +26,6 @@ export function CurrencySelect() {
         onChange={(e) => setCurrency(e.target.value)}
         data-testid="currency-select"
       >
-        {/* Currencies only: the visitor's country currency is simply shown as selected. */}
         {(c.available.includes(c.code) ? c.available : [c.code, ...c.available]).map((code) => (
           <option key={code} value={code}>
             {label(code)}

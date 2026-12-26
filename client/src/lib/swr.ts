@@ -26,6 +26,15 @@ type Entry = { at: number; res: ApiResult<unknown>; json: string };
 const store = new Map<string, Entry>();
 const inflight = new Map<string, Promise<ApiResult<unknown>>>();
 
+/**
+ * Answers the server put in the page itself (server/src/modules/seo/page-data.ts), so the first screen
+ * renders at once from the same data as the server-rendered HTML it replaces. Stored as an old copy:
+ * shown immediately and checked once against the API in the background.
+ */
+export function seedPublic(path: string, res: ApiResult<unknown>) {
+  if (isPublicPath(path)) store.set(path, { at: 0, res, json: JSON.stringify(res) });
+}
+
 /** The cached copy of a public path, if any (fresh or not). */
 export function peekPublic<T>(path: string): ApiResult<T> | undefined {
   return store.get(path)?.res as ApiResult<T> | undefined;

@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { env } from '../../config/env';
 import { Product, getSettings } from '../../models';
+import { brandSpelling } from '../../lib/text';
 import { esc } from './prerender';
 
 /**
@@ -17,6 +18,7 @@ type FeedProduct = {
   sku: string;
   slug: string;
   model?: string;
+  gtin?: string;
   name?: Loc;
   shortDescription?: Loc;
   description?: Loc;
@@ -31,7 +33,7 @@ type FeedProduct = {
 };
 
 const text = (v: Loc, lang: Lang) =>
-  (v?.[lang] || v?.[lang === 'ar' ? 'en' : 'ar'] || '')
+  brandSpelling(v?.[lang] || v?.[lang === 'ar' ? 'en' : 'ar'] || '')
     .replace(/<[^>]+>/g, ' ')
     .replace(/[*#`]/g, '')
     // Characters XML does not allow would make the whole feed unreadable.
@@ -46,7 +48,7 @@ export async function merchantFeed(req: Request, res: Response) {
   const [settings, products] = await Promise.all([
     getSettings(),
     Product.find({ status: 'active', dataSource: { $ne: 'demo' } })
-      .select('sku slug model name shortDescription description price compareAtPrice stock images category attributes.color availableFrom availableUntil')
+      .select('sku slug model gtin name shortDescription description price compareAtPrice stock images category attributes.color availableFrom availableUntil')
       .populate('category', 'name')
       .sort({ sortOrder: 1, _id: 1 })
       .lean() as unknown as Promise<FeedProduct[]>,
@@ -76,8 +78,9 @@ export async function merchantFeed(req: Request, res: Response) {
       ['price', money(onSale ? p.compareAtPrice! : p.price)],
       ['condition', 'new'],
       ['brand', 'CELIBERY'],
-      // No barcode (GTIN) is stored; without a model number either, Google must be told so.
-      p.model ? ['mpn', p.model] : ['identifier_exists', 'no'],
+      // Without a barcode (GTIN) and a model number, Google must be told so.
+      ...(p.gtin ? [['gtin', p.gtin] as Field] : []),
+      ...(p.model ? [['mpn', p.model] as Field] : p.gtin ? [] : [['identifier_exists', 'no'] as Field]),
     ];
     if (onSale) fields.push(['sale_price', money(p.price)]);
     if (type) fields.push(['product_type', type]);

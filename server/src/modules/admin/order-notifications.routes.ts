@@ -14,6 +14,7 @@ import {
   sendTestConfirmationEmail,
 } from '../../integrations/notifications/order-confirmation';
 import { email } from '../auth/auth.schemas';
+import { markReviewRequested, reviewRequestView } from '../reviews/review-request';
 import { idParam } from './admin.schemas';
 
 /**
@@ -74,6 +75,24 @@ adminOrderNotificationRoutes.post(
   ah(async (req, res) => {
     const view = await adminWhatsAppConfirmSent(req.params.id, req.user!.id);
     await audit(req, 'whatsapp_confirm_sent', 'order', req.params.id);
+    return ok(res, view);
+  }),
+);
+
+adminOrderNotificationRoutes.get(
+  '/orders/:id/review-request',
+  requirePermission('orders:read'),
+  validate(idParam, 'params'),
+  ah(async (req, res) => ok(res, await reviewRequestView(req.params.id))),
+);
+
+adminOrderNotificationRoutes.post(
+  '/orders/:id/review-request/opened',
+  requirePermission('orders:write'),
+  validate(idParam, 'params'),
+  ah(async (req, res) => {
+    const view = await markReviewRequested(req.params.id);
+    await audit(req, 'review_request_opened', 'order', req.params.id);
     return ok(res, view);
   }),
 );

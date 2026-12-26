@@ -7,6 +7,7 @@ import { ApiError, get, post, uuid } from '../lib/api';
 import { errorText } from '../lib/apiErrors';
 import { draftStore, draftSync, loadDraft, optInToDraft, optOutOfDraft, type DraftPayload, type DraftStatus } from '../lib/checkoutDraft';
 import { L } from '../lib/format';
+import { checkoutTracking, trackShop, trackingActive } from '../lib/tracking';
 import { useSeo } from '../lib/useSeo';
 import type { Address, OrderView } from '../lib/types';
 import { useAuth } from '../state/auth';
@@ -95,6 +96,14 @@ export default function Checkout() {
       })
       .catch(() => undefined);
   }, [isCustomer, user]);
+
+  // One "begin checkout" per visit to this page.
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || !settings || !cart.items.length) return;
+    started.current = true;
+    trackShop('begin_checkout', cart.items.map((i) => ({ id: i.snapshot.sku ?? i.productId, name: i.snapshot.name.en, price: i.snapshot.price, quantity: i.quantity })));
+  }, [settings, cart.items]);
 
   // Re-quote with the delivery city shortly after typing stops (COD city rules).
   useEffect(() => {
@@ -249,6 +258,7 @@ export default function Checkout() {
         customerNote: note,
         lang,
         saveAddress: isCustomer && saveAddress && !addr._id,
+        tracking: checkoutTracking(),
         // Links the saved checkout to this order (it is then shown as converted).
         draftToken: recoveryOn && !optedOut ? (draftStore.token() ?? undefined) : undefined,
       });
@@ -265,7 +275,9 @@ export default function Checkout() {
       setSubmitted(true);
       cart.clear();
       const token = accessToken ?? tokenFor(order.orderNumber);
-      const ret = p(`/checkout/return?order=${order.orderNumber}${token ? `&token=${token}` : ''}`);
+      // Measurement tags report page addresses: the order's access token stays on the device then.
+      const keepPrivate = trackingActive() && tokenFor(order.orderNumber) !== null;
+      const ret = p(`/checkout/return?order=${order.orderNumber}${token && !keepPrivate ? `&token=${token}` : ''}`);
       if (redirectUrl) {
         const u = new URL(redirectUrl, window.location.origin);
         if (u.origin === window.location.origin) nav(u.pathname + u.search);
