@@ -62,7 +62,12 @@ const root = document.getElementById('root')!;
 // The first screen is already visible: no entrance animations over it (styles/ssr.css).
 if (root.childElementCount) {
   document.documentElement.classList.add('from-ssr');
-  setTimeout(() => document.documentElement.classList.remove('from-ssr'), 4000);
+  setTimeout(() => {
+    // Elements already on screen keep "no entrance": without this, dropping the class would start their
+    // entrance now and the whole page would flash. Later slides and pages are new elements and animate.
+    document.querySelectorAll<HTMLElement>('.page, .campaign-copy > *, .campaign-slide[data-active="true"] img').forEach((el) => (el.style.animation = 'none'));
+    document.documentElement.classList.remove('from-ssr');
+  }, 4000);
 }
 const start = () =>
   createRoot(root).render(

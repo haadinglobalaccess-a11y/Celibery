@@ -133,6 +133,27 @@ test('every theatre element on the homepage re-arms off screen and replays on re
   expect(checked).toBeGreaterThan(3);
 });
 
+test('a page that is already on screen never plays its entrance again', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __late: string[]; __dropped: boolean };
+    w.__late = [];
+    let had = false;
+    new MutationObserver(() => {
+      // styles/ssr.css "from-ssr" is dropped a few seconds after the start (main.tsx).
+      const has = document.documentElement?.classList.contains('from-ssr');
+      if (has) had = true;
+      if (has || !had || w.__dropped) return;
+      w.__dropped = true;
+      document.addEventListener('animationstart', (e) => w.__late.push(e.animationName), true);
+    }).observe(document, { attributes: true, attributeFilter: ['class'], subtree: true });
+  });
+  await page.goto('/en');
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __dropped: boolean }).__dropped), { timeout: 15_000 }).toBe(true);
+  await page.waitForTimeout(400);
+  const late = await page.evaluate(() => (window as unknown as { __late: string[] }).__late);
+  expect(late.filter((n) => n.startsWith('page-in'))).toEqual([]);
+});
+
 test('product page section animations replay on re-entry', async ({ page }) => {
   const list = await (await page.request.get('/api/products?limit=60&lang=en')).json();
   // The product page animates one section: "What's in the box" of a bundle. The sample bundles have no
