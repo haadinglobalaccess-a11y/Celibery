@@ -350,6 +350,7 @@ type ProductForm = {
   slug: string;
   sku: string;
   model: string;
+  gtin: string;
   name: Localized;
   shortDescription: Localized;
   description: Localized;
@@ -390,6 +391,7 @@ const blank: ProductForm = {
   slug: '',
   sku: '',
   model: '',
+  gtin: '',
   name: { ar: '', en: '' },
   shortDescription: { ar: '', en: '' },
   description: { ar: '', en: '' },
@@ -433,6 +435,7 @@ function fromApi(p: any): ProductForm {
     slug: p.slug,
     sku: p.sku,
     model: p.model ?? '',
+    gtin: p.gtin ?? '',
     name: p.name,
     shortDescription: p.shortDescription ?? blank.shortDescription,
     description: p.description ?? blank.description,
@@ -477,6 +480,7 @@ function toApi(f: ProductForm, isNew: boolean) {
     slug: f.slug,
     sku: f.sku,
     model: f.model,
+    gtin: f.gtin,
     name: f.name,
     shortDescription: f.shortDescription,
     description: f.description,
@@ -600,6 +604,9 @@ export function ProductEdit() {
               </F>
               <F label="Model number">
                 <input className="input" value={f.model} onChange={(e) => up({ model: e.target.value })} />
+              </F>
+              <F label="Barcode number (GTIN / EAN)" hint="The digits under the barcode on the box. Google uses them to match the product. Leave empty if there is none.">
+                <input className="input ltr" inputMode="numeric" value={f.gtin} onChange={(e) => up({ gtin: e.target.value })} />
               </F>
               <F label="URL slug *" hint="Lowercase letters, numbers and dashes. Keep the Shopify handle to preserve old links.">
                 <input className="input" required value={f.slug} onChange={(e) => up({ slug: autoSlug(e.target.value) })} />

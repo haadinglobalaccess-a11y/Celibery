@@ -76,6 +76,7 @@ export function SettingsPage() {
           ...r.settings,
           announcement: { enabled: true, text: emptyL, link: '', ...(r.settings.announcement ?? {}) },
           business: { description: emptyL, ...r.settings.business },
+          tracking: { ga4Id: '', metaPixelId: '', tiktokPixelId: '', snapPixelId: '', askConsent: true, bingVerification: '', ...(r.settings.tracking ?? {}) },
           checkoutRecovery: { enabled: true, abandonAfterMinutes: 60, retentionDays: 30, ...(r.settings.checkoutRecovery ?? {}) },
           orderNotifications: { confirmationEmail: true, whatsappPrepare: true, whatsappBusinessNumber: '', ...(r.settings.orderNotifications ?? {}) },
           commerce: { shippingAvailable: true, shippingUnavailableMessage: emptyL, fulfilmentMode: 'manual', codAllowedCities: [], ...c, ...money, codCitiesText: (c.codAllowedCities ?? []).join('\n') },
@@ -138,7 +139,7 @@ export function SettingsPage() {
               <LocInput label="Support hours" value={b.supportHours} onChange={(v) => set('business', 'supportHours', v)} />
               <LocInput label="Business address" textarea value={b.address} onChange={(v) => set('business', 'address', v)} />
               {['instagram', 'tiktok', 'snapchat', 'x', 'youtube', 'facebook', 'linkedin'].map((k) => (
-                <F key={k} label={`${k === 'x' ? 'X (Twitter)' : k[0].toUpperCase() + k.slice(1)} URL`}>
+                <F key={k} label={`${k === 'x' ? 'X (Twitter)' : k[0].toUpperCase() + k.slice(1)} URL`} hint={/(vm|vt)\.tiktok|facebook\.com\/share|fb\.me|bit\.ly/i.test(b.social?.[k] ?? '') ? 'This is a short or share link: Google cannot use it to recognise the brand. Open the profile in a browser and copy the full address, e.g. https://www.tiktok.com/@name' : undefined}>
                   <input className="input ltr" value={b.social?.[k] ?? ''} placeholder="https://" onChange={(e) => set('business', 'social', { ...b.social, [k]: e.target.value })} />
                 </F>
               ))}
@@ -217,6 +218,8 @@ export function SettingsPage() {
               save({
                 commerce: {
                   ...pick(c, ['freeDelivery', 'shippingAvailable', 'shippingUnavailableMessage', 'courierName', 'courierTrackingUrlTemplate', 'estimatedDelivery', 'fulfilmentMode']),
+                  deliveryDaysMin: num(c.deliveryDaysMin),
+                  deliveryDaysMax: num(c.deliveryDaysMax),
                   deliveryFee: Number(c.deliveryFee || 0),
                   freeDeliveryThreshold: num(c.freeDeliveryThreshold),
                 },
@@ -238,6 +241,12 @@ export function SettingsPage() {
                 <input className="input" inputMode="decimal" disabled={c.freeDelivery} value={c.freeDeliveryThreshold ?? ''} onChange={(e) => set('commerce', 'freeDeliveryThreshold', e.target.value)} />
               </F>
               <LocInput label="Estimated delivery text (e.g. 2–4 business days)" value={c.estimatedDelivery} onChange={(v) => set('commerce', 'estimatedDelivery', v)} />
+              <F label="Delivery takes at least (working days)" hint="With the next field: product pages show “Arrives by …” and Google gets the delivery time. Only enter what the courier really achieves.">
+                <input className="input" type="number" min={0} max={60} value={c.deliveryDaysMin ?? ''} onChange={(e) => set('commerce', 'deliveryDaysMin', e.target.value)} />
+              </F>
+              <F label="Delivery takes at most (working days)" hint="Fridays are not counted. Empty = no arrival date is shown.">
+                <input className="input" type="number" min={1} max={60} value={c.deliveryDaysMax ?? ''} onChange={(e) => set('commerce', 'deliveryDaysMax', e.target.value)} />
+              </F>
             </div>
           </Card>
           <ShippingZones
@@ -487,6 +496,33 @@ export function SettingsPage() {
           </div>
         </Card>
       ) : null}
+
+      {tab === 'seo' ? (
+        <Card title="Measurement: analytics & ad pixels" actions={saveBtn(() => save({ tracking: s.tracking }))}>
+          <div className="form-grid form-grid--2 settings-form-grid">
+            <F label="Google Analytics 4 measurement ID" hint="Google Analytics → Admin → Data streams → your site. Looks like G-XXXXXXXXXX.">
+              <input className="input ltr" value={s.tracking.ga4Id} onChange={(e) => set('tracking', 'ga4Id', e.target.value)} />
+            </F>
+            <F label="Meta pixel ID (Facebook, Instagram)" hint="Meta Events Manager → Data sources. 15–16 digits.">
+              <input className="input ltr" inputMode="numeric" value={s.tracking.metaPixelId} onChange={(e) => set('tracking', 'metaPixelId', e.target.value)} />
+            </F>
+            <F label="TikTok pixel ID" hint="TikTok Ads Manager → Assets → Events → Web events.">
+              <input className="input ltr" value={s.tracking.tiktokPixelId} onChange={(e) => set('tracking', 'tiktokPixelId', e.target.value)} />
+            </F>
+            <F label="Snap pixel ID" hint="Snapchat Ads Manager → Events Manager.">
+              <input className="input ltr" value={s.tracking.snapPixelId} onChange={(e) => set('tracking', 'snapPixelId', e.target.value)} />
+            </F>
+            <F label="Bing Webmaster Tools code" hint='Only the code inside content="…" of the msvalidate.01 tag. Google Search Console is already set up.'>
+              <input className="input ltr" value={s.tracking.bingVerification} onChange={(e) => set('tracking', 'bingVerification', e.target.value)} />
+            </F>
+            <label className="check span-2">
+              <input type="checkbox" checked={s.tracking.askConsent} onChange={(e) => set('tracking', 'askConsent', e.target.checked)} /> Ask visitors before measuring (recommended: the Saudi data protection law requires consent for marketing)
+            </label>
+          </div>
+          <p className="muted" style={{ fontSize: 13 }}>An empty ID switches that platform off. Measured: page views, product views, add to cart, checkout started and purchases (in SAR). The privacy policy page describes this automatically once an ID is saved.</p>
+        </Card>
+      ) : null}
+      {tab === 'seo' && canPayments ? <Integrations only={['meta_capi', 'tiktok_events', 'snap_capi']} /> : null}
 
       {tab === 'ai' && canPayments ? (
         <>
@@ -1276,14 +1312,14 @@ function GatewayCard({ integration: i, canStore, production, onChanged }: { inte
 
       {i.inUse && i.singleMode ? (
         <div className="gateway__activate">
-          <strong>{i.kind === 'storage' ? 'Use for media uploads' : i.kind === 'ai' ? 'Use for the AI Store Manager' : 'Use for sending'}</strong>
+          <strong>{i.kind === 'storage' ? 'Use for media uploads' : i.kind === 'ai' ? 'Use for the AI Store Manager' : i.kind === 'marketing' ? 'Report purchases from the server' : 'Use for sending'}</strong>
           <span className="muted" style={{ fontSize: 13 }}>
             Enabling requires saved settings that passed “Test connection”.{' '}
-            {i.kind === 'storage' ? 'While enabled, this key replaces the one in the server environment; disabling falls back to it.' : i.kind === 'ai' ? 'While disabled, the AI Store Manager does not use this provider (the fallback provider is used if one is set).' : 'While disabled, messages are not sent and are logged as skipped.'}
+            {i.kind === 'storage' ? 'While enabled, this key replaces the one in the server environment; disabling falls back to it.' : i.kind === 'ai' ? 'While disabled, the AI Store Manager does not use this provider (the fallback provider is used if one is set).' : i.kind === 'marketing' ? 'Purchases of customers who agreed to cookies are also reported by the server, so sales are counted when a browser blocks the pixel. Needs the pixel ID above.' : 'While disabled, messages are not sent and are logged as skipped.'}
           </span>
           <div className="actions">
             {i.enabled ? (
-              <button className="btn btn--ghost btn--sm danger" disabled={Boolean(busy)} onClick={() => window.confirm(i.kind === 'ai' ? `Disable ${i.label}? The AI Store Manager stops using it.` : `Disable ${i.label}? Customers will stop receiving these messages.`) && requestActivate(false, 'live')}>
+              <button className="btn btn--ghost btn--sm danger" disabled={Boolean(busy)} onClick={() => window.confirm(i.kind === 'ai' ? `Disable ${i.label}? The AI Store Manager stops using it.` : i.kind === 'marketing' ? `Disable ${i.label}? Purchases are then counted by the browser pixel only.` : `Disable ${i.label}? Customers will stop receiving these messages.`) && requestActivate(false, 'live')}>
                 Disable
               </button>
             ) : (

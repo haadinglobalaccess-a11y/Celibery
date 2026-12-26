@@ -2,12 +2,13 @@ import type { Id } from '../../lib/id';
 import type { QueryFilter, Types } from 'mongoose';
 import { escapeRegex } from '../../lib/http';
 import { notFound } from '../../lib/errors';
-import { cleanLocLine, cleanLocRich } from '../../lib/text';
+import { brandLoc, brandSearch, cleanLocLine, cleanLocRich } from '../../lib/text';
 import { AiConfig, Banner, BlogPost, Campaign, Category, Discount, Order, Product, ProductCollection, Review, getSettings, type CONNECTORS, type ProductDoc } from '../../models';
 import { DEFAULT_PRODUCT_TRUST } from '../../models/Settings';
 import type { ProductListQuery } from './catalog.schemas';
 import { availablePaymentMethods } from '../payments/payment.service';
 import { homepageFaq } from '../faq/faq.service';
+import { flightRule } from '../seo/productFaq';
 import { cached, keepWarm } from '../../lib/public-cache';
 import { classifyShowcaseUrl, embedUrlFor, providerPoster } from '../../lib/showcase-video';
 
@@ -56,6 +57,10 @@ export function toPublicProduct(p: LeanProduct, defaultLowStock = 5, { allImages
   type Spec = { label?: { ar?: string; en?: string }; value?: { ar?: string; en?: string } };
   const text: Record<string, unknown> = { name: cleanLocLine(rest.name as never), shortDescription: cleanLocLine(rest.shortDescription as never) };
   if ('description' in rest) text.description = cleanLocRich(rest.description as never);
+  // Photo descriptions name the product too (same brand spelling everywhere).
+  if (Array.isArray(rest.images)) text.images = (rest.images as { alt?: { ar?: string; en?: string } }[]).map((i) => (i.alt ? { ...i, alt: brandLoc(i.alt) } : i));
+  const seo = rest.seo as { title?: { ar?: string; en?: string }; description?: { ar?: string; en?: string } } | undefined;
+  if (seo) text.seo = { ...seo, ...(seo.title ? { title: brandLoc(seo.title) } : {}), ...(seo.description ? { description: brandLoc(seo.description) } : {}) };
   if (Array.isArray(rest.specs)) text.specs = (rest.specs as Spec[]).map((x) => ({ label: cleanLocLine(x.label), value: cleanLocLine(x.value) }));
   return {
     ...rest,
@@ -129,9 +134,51 @@ async function loadCategory(slug: string) {
   if (!category) throw notFound('Category');
   const [facets, products] = await Promise.all([
     categoryFacets(category._id, category.filters as string[]),
-    Product.find({ category: category._id, status: 'active' }).select('_id').lean(),
+    Product.find({ category: category._id, status: 'active' }).select('slug name price stock specs attributes isBundle').sort({ featured: -1, sortOrder: 1, createdAt: -1, _id: 1 }).lean(),
   ]);
-  return { category, facets, guides: await guidesForProducts(products.map((p) => p._id)) };
+  return { category, facets, compare: compareRows(slug, products as unknown as CompareSource[]), guides: await guidesForProducts(products.map((p) => p._id)) };
+}
+
+type CompareSource = {
+  slug: string;
+  name?: { ar?: string; en?: string };
+  price: number;
+  stock: number;
+  isBundle?: boolean;
+  specs?: { label?: { ar?: string; en?: string }; value?: { ar?: string; en?: string } }[];
+  attributes?: { capacityMah?: number | null; powerW?: number | null; connectors?: string[] | null } | null;
+};
+const COMPARED = new Set(['power-banks', 'charging-adapters', 'car-essentials', 'cables']);
+
+/**
+ * The comparison table of a charging category: one row per product, facts from its own record. Empty
+ * unless two products can be compared. `weight` appears once a "Weight" spec is entered.
+ */
+export function compareRows(slug: string, products: CompareSource[]) {
+  if (!COMPARED.has(slug)) return [];
+  const spec = (p: CompareSource, re: RegExp) => {
+    const s = p.specs?.find((x) => re.test((x.label?.en ?? '').trim()));
+    return s ? cleanLocLine(s.value) : null;
+  };
+  const rows = products
+    .filter((p) => !p.isBundle)
+    .map((p) => {
+      const mah = p.attributes?.capacityMah || null;
+      return {
+        slug: p.slug,
+        name: cleanLocLine(p.name),
+        price: p.price,
+        available: p.stock > 0,
+        capacityMah: mah,
+        powerW: p.attributes?.powerW || null,
+        connectors: p.attributes?.connectors ?? [],
+        ports: spec(p, /^(ports?|connection|usb ports)$/i),
+        weight: spec(p, /^(net )?weight$/i),
+        flight: slug === 'power-banks' && mah ? flightRule(mah) : null,
+      };
+    })
+    .filter((r) => r.capacityMah || r.powerW || r.connectors.length || r.ports);
+  return rows.length > 1 ? rows.slice(0, 20) : [];
 }
 
 /**
@@ -165,7 +212,7 @@ async function loadProducts(q: ProductListQuery) {
     filter._id = { $in: valid };
   }
   if (q.q) {
-    const rx = new RegExp(escapeRegex(q.q), 'i');
+    const rx = new RegExp(brandSearch(escapeRegex(q.q)), 'i');
     filter.$or = [{ 'name.ar': rx }, { 'name.en': rx }, { model: rx }, { sku: rx }, { tags: rx }, { series: rx }];
   }
   if (q.minPrice !== undefined || q.maxPrice !== undefined) {
@@ -211,7 +258,7 @@ export const getProduct = (slug: string) => cached(`product:${slug}`, () => load
 async function loadProduct(slug: string) {
   const settings = await cachedSettings();
   const p = await Product.findOne({ slug, status: 'active' })
-    .select(PUBLIC_PRODUCT_FIELDS + ' description specs warrantyMonths bundleItems related seo packagingImages videos videoPlacement availableFrom availableUntil')
+    .select(PUBLIC_PRODUCT_FIELDS + ' gtin description specs warrantyMonths bundleItems related seo packagingImages videos videoPlacement availableFrom availableUntil')
     .populate('category', 'slug name')
     .lean();
   if (!p) throw notFound('Product');
@@ -478,6 +525,10 @@ async function loadPublicSettings() {
       shippingAvailable: s?.commerce?.shippingAvailable !== false,
       courierName: s?.commerce?.courierName,
       estimatedDelivery: s?.commerce?.estimatedDelivery,
+      deliveryDaysMin: s?.commerce?.deliveryDaysMin ?? null,
+      deliveryDaysMax: s?.commerce?.deliveryDaysMax ?? null,
+      returnsEnabled: s?.commerce?.returnsEnabled !== false,
+      returnWindowDays: s?.commerce?.returnWindowDays ?? 7,
       warrantyEnabled: s?.commerce?.warrantyEnabled,
       warrantyMonths: s?.commerce?.warrantyMonths,
       maxQuantityPerItem: s?.commerce?.maxQuantityPerItem,
@@ -487,6 +538,14 @@ async function loadPublicSettings() {
     /** Checkout progress is saved (with a notice) only while this is on. */
     checkoutRecovery: { enabled: s?.checkoutRecovery?.enabled !== false },
     seo: s?.seo,
+    // Measurement tag IDs (public by nature: they are in every page that uses them).
+    tracking: {
+      ga4Id: s?.tracking?.ga4Id ?? '',
+      metaPixelId: s?.tracking?.metaPixelId ?? '',
+      tiktokPixelId: s?.tracking?.tiktokPixelId ?? '',
+      snapPixelId: s?.tracking?.snapPixelId ?? '',
+      askConsent: s?.tracking?.askConsent !== false,
+    },
     announcement: s?.announcement ?? { enabled: true, text: { ar: '', en: '' }, link: '' },
     // Product page trust benefits (Admin → Website content → Product page trust); visible ones, in order.
     productTrust: truthfulTrust((s as { productTrust?: unknown[] } | null)?.productTrust ?? DEFAULT_PRODUCT_TRUST, s?.commerce),

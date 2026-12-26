@@ -73,7 +73,7 @@ const settingsUpdate = z
         phone: str(30),
         whatsappNumber: z.string().trim().regex(/^(\+?\d{8,15})?$/, 'International format, e.g. 9665XXXXXXXX'),
         supportHours: loc,
-        social: z.object({ instagram: urlish, tiktok: urlish, snapchat: urlish, x: urlish, youtube: urlish, facebook: urlish }).partial(),
+        social: z.object({ instagram: urlish, tiktok: urlish, snapchat: urlish, x: urlish, youtube: urlish, facebook: urlish, linkedin: urlish }).partial(),
       })
       .partial(),
     brand: z.object({ accentColor: hex, logoUrl: urlish, logoDarkUrl: urlish }).partial(),
@@ -90,6 +90,8 @@ const settingsUpdate = z
         courierName: str(80),
         courierTrackingUrlTemplate: urlish,
         estimatedDelivery: loc,
+        deliveryDaysMin: z.number().int().min(0).max(60).nullable(),
+        deliveryDaysMax: z.number().int().min(1).max(60).nullable(),
         warrantyEnabled: z.boolean(),
         warrantyMonths: z.number().int().min(0).max(120),
         codEnabled: z.boolean(),
@@ -149,6 +151,16 @@ const settingsUpdate = z
       .partial(),
     checkoutRecovery: z.object({ enabled: z.boolean(), abandonAfterMinutes: z.number().int().min(5).max(10080), retentionDays: z.number().int().min(1).max(365) }).partial(),
     seo: z.object({ title: loc, description: loc, allowAiCrawlers: z.boolean() }).partial(),
+    tracking: z
+      .object({
+        ga4Id: z.string().trim().toUpperCase().regex(/^(G-[A-Z0-9]{6,14})?$/, 'GA4 measurement IDs look like G-XXXXXXXXXX'),
+        metaPixelId: z.string().trim().regex(/^(\d{10,20})?$/, 'The Meta pixel ID is a 15–16 digit number'),
+        tiktokPixelId: z.string().trim().toUpperCase().regex(/^([A-Z0-9]{15,30})?$/, 'TikTok pixel IDs are about 20 letters and digits, e.g. C4A…'),
+        snapPixelId: z.string().trim().toLowerCase().regex(/^([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})?$/, 'Snap pixel IDs look like 12345678-90ab-cdef-1234-567890abcdef'),
+        askConsent: z.boolean(),
+        bingVerification: z.string().trim().regex(/^([A-Za-z0-9]{16,64})?$/, 'Paste only the code from the content="…" part'),
+      })
+      .partial(),
   })
   .partial();
 

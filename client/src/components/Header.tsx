@@ -161,8 +161,11 @@ export function Header() {
             </Link>
             <CurrencySelect />
             <ThemeToggle />
-            <button className="icon-btn" aria-label={t.nav.search} aria-expanded={searchOpen} data-testid="search-toggle" onClick={() => setSearchOpen((v) => !v)}>
+            <button className="icon-btn header__search" aria-label={t.nav.search} aria-expanded={searchOpen} data-testid="search-toggle" onClick={() => setSearchOpen((v) => !v)}>
               <Icon name="search" />
+              <span className="header__search-label" aria-hidden="true">
+                {lang === 'ar' ? 'بحث' : 'Search'}
+              </span>
             </button>
             <Link className="icon-btn hide-sm" to={p('/wishlist')} aria-label={t.nav.wishlist}>
               <Icon name="heart" />
@@ -279,6 +282,10 @@ export function Header() {
                   <Icon name="globe" className="icon" /> {t.nav.language}
                 </span>
               </Link>
+              <div className="mnav__util mnav__theme">
+                <span>{lang === 'ar' ? 'المظهر الفاتح / الداكن' : 'Light / dark theme'}</span>
+                <ThemeToggle />
+              </div>
             </nav>
           </aside>
         </>

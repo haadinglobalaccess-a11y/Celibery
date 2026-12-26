@@ -1,3 +1,4 @@
+import { COMPARISON_GUIDES } from './comparison-guides';
 import { KSA_GUIDES } from './ksa-guides';
 
 type Text = { en: string; ar: string };
@@ -196,4 +197,5 @@ Most charging cables also transfer data (photos, files), but speeds differ. If y
     },
   },
   ...KSA_GUIDES,
+  ...COMPARISON_GUIDES,
 ];

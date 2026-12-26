@@ -347,7 +347,6 @@ const ar = {
   },
   currency: {
     label: 'العملة',
-    auto: (code: string) => `تلقائي حسب الدولة (${code})`,
     chargeNote: (code: string, amount: string) => `الأسعار بعملة ${code} تقريبية حسب سعر الصرف الحالي، ويُحصَّل مبلغ طلبك بالريال السعودي: ${amount}.`,
   },
   checkout: {
@@ -883,7 +882,6 @@ const en: Dict = {
   },
   currency: {
     label: 'Currency',
-    auto: (code: string) => `Automatic by country (${code})`,
     chargeNote: (code: string, amount: string) => `Prices in ${code} are approximate, at today's exchange rate. Your order is charged in Saudi riyals: ${amount}.`,
   },
   checkout: {

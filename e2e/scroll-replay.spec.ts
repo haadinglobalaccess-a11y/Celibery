@@ -135,7 +135,30 @@ test('every theatre element on the homepage re-arms off screen and replays on re
 
 test('product page section animations replay on re-entry', async ({ page }) => {
   const list = await (await page.request.get('/api/products?limit=60&lang=en')).json();
-  const slug = (list.data as { slug: string }[])[0].slug;
+  // The product page animates one section: "What's in the box" of a bundle. The sample bundles have no
+  // contents, so they are added to the product data that comes with the page (seo/page-data.ts).
+  const products = list.data as { _id: string; slug: string; name: unknown; images: unknown[]; isBundle?: boolean }[];
+  const slug = products.find((p) => p.isBundle)!.slug;
+  const bundleContents = products.filter((p) => !p.isBundle).slice(0, 3).map((product) => ({ quantity: 1, product }));
+  // The app also refreshes the product from the API right after it starts.
+  await page.route(`**/api/products/${slug}`, async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    body.data.bundleContents = bundleContents;
+    await route.fulfill({ response: res, json: body });
+  });
+  await page.route(
+    (url) => url.pathname === `/en/p/${slug}`,
+    async (route) => {
+      const res = await route.fetch();
+      const html = (await res.text()).replace(/(<script type="application\/json" id="celibery-page-data">)(.*?)(<\/script>)/s, (_all, open: string, json: string, close: string) => {
+        const answers = JSON.parse(json);
+        answers[`/api/products/${slug}`].data.bundleContents = bundleContents;
+        return open + JSON.stringify(answers).replace(/</g, '\\u003c') + close;
+      });
+      await route.fulfill({ response: res, body: html });
+    },
+  );
   await page.goto(`/en/p/${slug}`);
   await page.waitForLoadState('networkidle');
   const el = page.locator('.cx-theatre [data-fx]').last();

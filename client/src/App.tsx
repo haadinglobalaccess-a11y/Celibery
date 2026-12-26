@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { StoreLayout } from './components/StoreLayout';
@@ -25,6 +25,23 @@ const loadOrders = () => import('./pages/OrderPages');
 const loadContent = () => import('./pages/ContentPages');
 const loadFaq = () => import('./pages/FaqPage');
 const loadBlog = () => import('./pages/Blog');
+
+/**
+ * A page in its own chunk. When the chunk is already here (preloadPage, before the first render) the
+ * page renders at once, so the server-rendered HTML on screen is never replaced by a spinner.
+ */
+function chunk<M, P extends object>(load: () => Promise<M>, pick: (m: M) => ComponentType<P>) {
+  let ready: ComponentType<P> | null = null;
+  const fetchIt = () => load().then((m) => (ready = pick(m)));
+  const Lazy = lazy(() => fetchIt().then((c) => ({ default: c })));
+  function Chunk(props: P) {
+    const [Page] = useState<ComponentType<P>>(() => ready ?? (Lazy as unknown as ComponentType<P>));
+    return <Page {...props} />;
+  }
+  Chunk.preload = fetchIt;
+  return Chunk;
+}
+
 const AccountLayout = lazy(() => loadAccount().then((m) => ({ default: m.AccountLayout })));
 const AccountOrders = lazy(() => loadAccount().then((m) => ({ default: m.AccountOrders })));
 const AccountOrderDetail = lazy(() => loadAccount().then((m) => ({ default: m.AccountOrderDetail })));
@@ -39,13 +56,25 @@ const Checkout = lazy(loadCheckout);
 const CheckoutReturn = lazy(() => loadOrders().then((m) => ({ default: m.CheckoutReturn })));
 const SandboxPay = lazy(() => loadOrders().then((m) => ({ default: m.SandboxPay })));
 const TrackOrder = lazy(() => loadOrders().then((m) => ({ default: m.TrackOrder })));
-const PolicyPage = lazy(() => loadContent().then((m) => ({ default: m.PolicyPage })));
-const CampaignPage = lazy(() => loadContent().then((m) => ({ default: m.CampaignPage })));
-const FaqPage = lazy(loadFaq);
-const BlogList = lazy(() => loadBlog().then((m) => ({ default: m.BlogList })));
-const BlogPost = lazy(() => loadBlog().then((m) => ({ default: m.BlogPost })));
-const CustomerInfo = lazy(() => import('./pages/CustomerInfo'));
+const PolicyPage = chunk(loadContent, (m) => m.PolicyPage);
+const CampaignPage = chunk(loadContent, (m) => m.CampaignPage);
+const FaqPage = chunk(loadFaq, (m) => m.default);
+const BlogList = chunk(loadBlog, (m) => m.BlogList);
+const BlogPost = chunk(loadBlog, (m) => m.BlogPost);
+const CustomerInfo = chunk(() => import('./pages/CustomerInfo'), (m) => m.default);
 const SupportTicketPage = lazy(() => import('./support/SupportTicketPage'));
+
+/** Downloads the chunk a public page needs, so the first render can show it at once (main.tsx). */
+export function preloadPage(pathname: string): Promise<unknown> | null {
+  const rest = pathname.replace(/^\/(ar|en)(?=\/|$)/, '').replace(/\/+$/, '');
+  if (/^\/page\//.test(rest)) return PolicyPage.preload();
+  if (/^\/campaign\//.test(rest)) return CampaignPage.preload();
+  if (rest === '/faq') return FaqPage.preload();
+  if (rest === '/blog') return BlogList.preload();
+  if (/^\/blog\//.test(rest)) return BlogPost.preload();
+  if (/^\/(about|contact|support)$/.test(rest)) return CustomerInfo.preload();
+  return null;
+}
 
 let prefetched = false;
 /** Downloads the secondary page chunks once the browser is idle after the first page load. */

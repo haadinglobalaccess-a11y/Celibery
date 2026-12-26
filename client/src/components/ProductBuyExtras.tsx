@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useI18n } from '../i18n/I18n';
+import { arrivalDate } from '../lib/productFaq';
 import type { Lang } from '../lib/types';
 import { useMoney } from '../state/currency';
 import { useSettings, whatsappLink } from '../state/settings';
@@ -25,6 +26,7 @@ const copy = {
     buyNow: 'Buy now',
     whatsapp: 'Order on WhatsApp',
     message: (name: string, sku: string, qty: number, url: string) => `Hello CELIBERY, I would like to order:\n${name} (SKU ${sku}) × ${qty}\n${url}`,
+    eta: (d: string) => `Order now, arrives by ${d}`,
     pay: 'Ways to pay',
     card: 'Card / mada',
     cash: 'Cash on delivery',
@@ -37,6 +39,7 @@ const copy = {
     buyNow: 'اشترِ الآن',
     whatsapp: 'اطلب عبر واتساب',
     message: (name: string, sku: string, qty: number, url: string) => `مرحبًا سيليبري، أرغب في طلب:\n${name} (SKU ${sku}) × ${qty}\n${url}`,
+    eta: (d: string) => `اطلب الآن ويصلك بحلول ${d}`,
     pay: 'طرق الدفع',
     card: 'بطاقة / مدى',
     cash: 'الدفع عند الاستلام',
@@ -57,13 +60,19 @@ export function ProductPerks({ price }: { price: number }) {
     const over = commerce.freeDeliveryThreshold;
     lines.push({ key: 'delivery', icon: 'truck', text: over && over > price ? c.freeOver(money(over)) : c.freeDelivery });
   }
+  // The latest day from Admin → Settings → Shipping ("Delivery takes at most"); nothing when not set.
+  const days = Number(commerce?.deliveryDaysMax ?? 0);
+  if (commerce?.shippingAvailable !== false && days > 0) {
+    const day = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(arrivalDate(days));
+    lines.unshift({ key: 'eta', icon: 'clock', text: c.eta(day) });
+  }
   if (pay?.cod) lines.push({ key: 'cod', icon: 'cash', text: c.cod });
   if (live && pay.tabby && price > 0) lines.push({ key: 'tabby', icon: 'clock', text: c.tabby(money(Math.ceil(price / 4))) });
   if (!lines.length) return null;
   return (
     <ul className="cx-perks" data-testid="product-perks">
       {lines.map((l) => (
-        <li key={l.key}>
+        <li key={l.key} className={l.key === 'eta' ? 'cx-perks__eta' : undefined}>
           <Icon name={l.icon} />
           <span>{l.text}</span>
         </li>

@@ -8,7 +8,7 @@ import { invalidateAdminCache } from '../data';
 import { useAT } from '../i18n';
 import { AIcon } from '../icons';
 import { EmptyState, ErrorBox, ErrorPanel, F, Modal, Skeleton, SkeletonTable, Status, usePerms } from '../kit';
-import { OrderConfirmationPanel } from './OrderConfirmation';
+import { OrderConfirmationPanel, ReviewRequestPanel } from './OrderConfirmation';
 import { OrderDocument } from './OrderDocument';
 
 type OrderRow = {
@@ -971,6 +971,7 @@ export function OrderDetail({ perms }: { perms: Set<string> }) {
           </Section>
 
           <OrderConfirmationPanel key={`${o.status}-${o.paymentStatus}`} orderId={o._id} canWrite={canWrite} />
+          <ReviewRequestPanel key={`review-${o.status}`} orderId={o._id} canWrite={canWrite} />
 
           <Section id="od-return" title={t.order.relatedReturn}>
             {returned ? (

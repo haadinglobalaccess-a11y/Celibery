@@ -41,7 +41,7 @@ export function ProductCard({ product, categorySlug, index, tone = 'light', size
   return (
     <article className={`cx-card ${tone === 'dark' ? 'cx-card--dark' : ''}`} data-testid="product-card" style={index !== undefined ? ({ '--i': index } as CSSProperties) : undefined}>
       <Link ref={mediaRef} to={href} className={`cx-card__media ${alt ? 'has-alt' : ''}`} tabIndex={-1} aria-hidden="true">
-        <ArtFrame className="cx-card__img" src={product.images?.[0]?.url} image={product.images?.[0]} category={cat} sizes={sizes} eager={eager} />
+        <ArtFrame className="cx-card__img" src={product.images?.[0]?.url} image={product.images?.[0]} alt={L(product.images?.[0]?.alt, lang) || name} category={cat} sizes={sizes} eager={eager} />
         {alt ? (
           <span className="cx-card__img cx-card__img--alt">
             <ProductImage src={alt.url} image={alt} alt="" category={cat} sizes={sizes} />

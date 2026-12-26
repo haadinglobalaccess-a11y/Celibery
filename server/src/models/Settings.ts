@@ -76,6 +76,7 @@ const SettingsSchema = new Schema(
         x: { type: String, default: '' },
         youtube: { type: String, default: '' },
         facebook: { type: String, default: '' },
+        linkedin: { type: String, default: '' },
       },
     },
     brand: {
@@ -101,6 +102,9 @@ const SettingsSchema = new Schema(
       courierName: { type: String, default: 'I Mile Logistics' },
       courierTrackingUrlTemplate: { type: String, default: '' },
       estimatedDelivery: { type: LocalizedSchema, default: () => ({}) },
+      /** Working days from order to delivery: "Arrives by …" on product pages and Google's delivery time. Unset = not shown. */
+      deliveryDaysMin: { type: Number, min: 0, max: 60 },
+      deliveryDaysMax: { type: Number, min: 1, max: 60 },
       /** Q32: 2-year warranty confirmed by the client. */
       warrantyEnabled: { type: Boolean, default: true },
       warrantyMonths: { type: Number, default: 24, min: 0 },
@@ -211,6 +215,17 @@ const SettingsSchema = new Schema(
       title: { type: LocalizedSchema, default: () => ({}) },
       description: { type: LocalizedSchema, default: () => ({}) },
       allowAiCrawlers: { type: Boolean, default: true },
+    },
+    /** Measurement (Admin → Settings → SEO). Public IDs only; access tokens are encrypted integration credentials. */
+    tracking: {
+      ga4Id: { type: String, default: '' },
+      metaPixelId: { type: String, default: '' },
+      tiktokPixelId: { type: String, default: '' },
+      snapPixelId: { type: String, default: '' },
+      /** Ask visitors before any tag loads (Saudi PDPL: marketing needs consent). */
+      askConsent: { type: Boolean, default: true },
+      /** Bing Webmaster Tools "msvalidate.01" code. */
+      bingVerification: { type: String, default: '' },
     },
   },
   { timestamps: true, minimize: false },

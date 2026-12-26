@@ -5,6 +5,7 @@ import { env } from '../../config/env';
 import { databaseReady } from '../../db/connect';
 import { logger } from '../../lib/logger';
 import { cached } from '../../lib/public-cache';
+import { brandSpelling } from '../../lib/text';
 import { Page, Product, getSettings } from '../../models';
 import { getPublishedPost, listPublishedPosts } from '../blog/blog.service';
 import * as catalog from '../catalog/catalog.service';
@@ -12,16 +13,21 @@ import { publicFaqPage } from '../faq/faq.service';
 import { policyVars, renderPolicyText } from '../catalog/policy-vars';
 import { isBot } from './bots';
 import { TITLE_SUFFIX, categoryFacts, clipText, sarText, seoCopy } from './copy';
+import { heroPicture, heroPreloadTags, homeDataTag, photoAttrs, trimmedLogo } from './hero-preload';
 import { type InfoCommerce, infoFacts, infoTitle } from './info-copy';
+import { pageDataTag } from './page-data';
+import { type Qa, deliveryRange, productFaq } from './productFaq';
+import { PRIVATE_PATH } from './route-status';
 
 /**
- * Server-rendered pages for crawlers (SEO, AEO, GEO).
+ * Server-rendered pages for everybody (SEO, AEO, GEO, first paint).
  *
- * The storefront is a single-page app: without JavaScript a crawler sees an empty page. Search
- * engines, AI assistants and link-preview bots (modules/seo/bots.ts) get the same page as HTML —
- * title, description, canonical, hreflang, Open Graph, schema.org JSON-LD, one H1, the page's
- * real content and its internal links — built from the same data the storefront shows (no
- * invented claims). People keep getting the normal storefront from the CDN.
+ * The storefront is a single-page app: without JavaScript its page is empty. On a single server
+ * (Hostinger) every visitor — people, search engines, AI assistants, link previews, audit tools — gets
+ * the same HTML: title, description, canonical, hreflang, Open Graph, schema.org JSON-LD, one H1, the
+ * page's real content and its internal links, built from the data the storefront shows (no invented
+ * claims). The app then takes over in the browser, starting from the same data (page-data.ts), so
+ * nothing on screen turns into a loading state. On Vercel only crawlers are routed here (vercel.json).
  *
  * Head tags use the same selectors as client/src/lib/useSeo.ts, which updates them in place once
  * the app runs, so nothing is duplicated. Unknown products/categories/pages answer 404 (no soft-404).
@@ -43,13 +49,21 @@ type Built = {
   ogType?: 'website' | 'product';
   ld?: Record<string, unknown>[];
   crumbs?: Crumb[];
+  /** Homepage: the hero block, around the H1. */
+  hero?: (h1: string) => string;
+  /** Which page this is, for the styles of the server-rendered HTML (client/src/styles/ssr.css). */
+  kind?: 'home' | 'list' | 'product' | 'text';
+  /** Cart, checkout, account…: the app draws these; only the head is rendered. */
+  shell?: boolean;
+  /** Extra tags for this page (hero preload, homepage data). */
+  headTags?: string;
 };
 
 // ---- small helpers ---------------------------------------------------------------------------
 
 export const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-const L = (v: Loc, lang: Lang) => (v?.[lang] || v?.[lang === 'ar' ? 'en' : 'ar'] || '').trim();
+const L = (v: Loc, lang: Lang) => brandSpelling(v?.[lang] || v?.[lang === 'ar' ? 'en' : 'ar'] || '').trim();
 /** Stored text may hold light markup (rich text): crawlers get clean sentences. */
 const plain = (s: string) => s.replace(/<[^>]+>/g, ' ').replace(/\[([^\]\n]{1,200})\]\([^)\s]{1,1000}\)/g, '$1').replace(/[*_#>`]/g, '').replace(/[ \t]+/g, ' ').trim();
 /** A category buying guide: blank-line paragraphs, with "## " and "### " lines as headings. */
@@ -220,6 +234,11 @@ const T = {
     featured: 'منتجات مختارة',
     related: 'منتجات ذات صلة',
     specs: 'المواصفات',
+    delivery: 'التوصيل داخل السعودية',
+    rating: (avg: string, n: number) => `التقييم ${avg} من 5 (${n})`,
+    compare: 'قارن المنتجات',
+    compareCols: { name: 'المنتج', capacity: 'السعة', power: 'القدرة القصوى', ports: 'المنافذ', weight: 'الوزن', flight: 'في الطائرة', price: 'السعر' },
+    flight: { cabin: 'مسموح في المقصورة', approval: 'بموافقة شركة الطيران', no: 'غير مسموح' },
     inStock: 'متوفر',
     outOfStock: 'غير متوفر حالياً',
     priceVat: 'السعر شامل ضريبة القيمة المضافة',
@@ -262,6 +281,11 @@ const T = {
     featured: 'Featured products',
     related: 'Related products',
     specs: 'Specifications',
+    delivery: 'Delivery in Saudi Arabia',
+    rating: (avg: string, n: number) => `Rated ${avg} out of 5 (${n})`,
+    compare: 'Compare the products',
+    compareCols: { name: 'Product', capacity: 'Capacity', power: 'Maximum power', ports: 'Ports', weight: 'Weight', flight: 'On a plane', price: 'Price' },
+    flight: { cabin: 'Allowed in the cabin', approval: 'With airline approval', no: 'Not allowed' },
     inStock: 'In stock',
     outOfStock: 'Currently out of stock',
     priceVat: 'Price includes VAT',
@@ -285,15 +309,20 @@ async function activeProducts(filter: Record<string, unknown> = {}, limit = 300)
   return Product.find({ status: 'active', ...filter }).select(LIST_FIELDS).sort({ featured: -1, sortOrder: 1, createdAt: -1, _id: 1 }).limit(limit).lean() as unknown as Promise<ListProduct[]>;
 }
 
-function productList(items: ListProduct[], lang: Lang, base: string) {
+/** `eager`: how many photos are on the first screen (the rest load when scrolled to). */
+function productList(items: ListProduct[], lang: Lang, base: string, eager = 0) {
   if (!items.length) return '';
   return `<ul class="seo-products">${items
-    .map((p) => {
+    .map((p, i) => {
       const img = p.images?.[0]?.url;
-      return `<li><a href="${base}/${lang}/p/${esc(p.slug)}">${img ? `<img src="${esc(img)}" alt="${esc(L(p.name, lang))}" width="400" height="400" loading="lazy">` : ''}<span>${esc(L(p.name, lang))}</span></a> — <span>${esc(sar(p.price, lang))}</span>${L(p.shortDescription, lang) ? ` <span>${esc(clip(L(p.shortDescription, lang), 140))}</span>` : ''}</li>`;
+      return `<li><a href="${base}/${lang}/p/${esc(p.slug)}">${img ? `<img ${photoAttrs(img, CARD_SIZES)} alt="${esc(L(p.name, lang))}" width="400" height="400"${i < eager ? '' : ' loading="lazy"'}>` : ''}<span>${esc(L(p.name, lang))}</span></a> <span class="seo-price">${esc(sar(p.price, lang))}</span>${L(p.shortDescription, lang) ? ` <span class="seo-text">${esc(clip(L(p.shortDescription, lang), 140))}</span>` : ''}</li>`;
     })
     .join('')}</ul>`;
 }
+
+/** Same slots as the storefront's product cards, so the app reuses the downloaded photo. */
+const CARD_SIZES = '(max-width: 767px) 50vw, (max-width: 1279px) 30vw, 22vw';
+const GALLERY_SIZES = '(max-width: 899px) 100vw, 50vw';
 
 type Guide = { slug: string; title?: Loc; excerpt?: Loc };
 const guideList = (guides: Guide[] | undefined, lang: Lang, base: string) =>
@@ -314,11 +343,18 @@ type SettingsT = Awaited<ReturnType<typeof getSettings>>;
 /** A social profile's own address: links copied from an app carry share tracking (?share_id=…). */
 export const profileUrl = (u: string) => (/^https?:\/\/([a-z]+\.)*(instagram|snapchat|tiktok|x|twitter)\.com\//i.test(u) ? u.replace(/[?#].*$/, '') : u);
 
+/**
+ * Addresses that identify a profile (schema.org sameAs). Short links and share links copied from an app
+ * only redirect, so they identify nothing and are left out. Same rule in client/src/pages/Home.tsx.
+ */
+export const isProfileUrl = (u: unknown): u is string =>
+  typeof u === 'string' && /^https?:\/\//.test(u) && !/^https?:\/\/(vm|vt)\.tiktok\.com|^https?:\/\/([a-z]+\.)*tiktok\.com\/t\/|^https?:\/\/([a-z]+\.)*facebook\.com\/share|^https?:\/\/(fb\.me|t\.co|youtu\.be|bit\.ly)\//i.test(u);
+
 /** The store as an entity: every page links to it (Offer seller, publisher) by @id. Only real settings. */
 function organizationLd(settings: SettingsT, lang: Lang, base: string) {
   const b = settings?.business;
   const name = L(b?.name as Loc, lang) || 'CELIBERY International';
-  const social = Object.values((b as { social?: Record<string, string> } | undefined)?.social ?? {}).filter((v) => typeof v === 'string' && /^https?:\/\//.test(v)).map(profileUrl);
+  const social = Object.values((b as { social?: Record<string, string> } | undefined)?.social ?? {}).filter(isProfileUrl).map(profileUrl);
   const logo = abs((settings?.brand as { logoUrl?: string } | undefined)?.logoUrl, base) || `${base}/brand/celibery-logo-480.png`;
   const legal = L((b as { legalName?: Loc } | undefined)?.legalName, lang);
   return {
@@ -329,6 +365,9 @@ function organizationLd(settings: SettingsT, lang: Lang, base: string) {
     url: `${base}/${lang}`,
     logo,
     ...(social.length ? { sameAs: social } : {}),
+    ...(b?.vatNumber ? { vatID: b.vatNumber } : {}),
+    ...(b?.crNumber ? { identifier: { '@type': 'PropertyValue', name: 'Commercial Registration', value: b.crNumber } } : {}),
+    ...(L(b?.address as Loc, lang) ? { address: { '@type': 'PostalAddress', streetAddress: L(b?.address as Loc, lang), addressCountry: 'SA' } } : {}),
     ...(b?.email || b?.phone
       ? { contactPoint: { '@type': 'ContactPoint', contactType: 'customer service', areaServed: 'SA', availableLanguage: ['ar', 'en'], ...(b?.email ? { email: b.email } : {}), ...(b?.phone ? { telephone: b.phone } : {}) } }
       : {}),
@@ -356,6 +395,8 @@ function offerPolicyLd(settings: SettingsT, price: number, currency: string) {
     freeDeliveryThreshold?: number | null;
     returnsEnabled?: boolean;
     returnWindowDays?: number;
+    deliveryDaysMin?: number | null;
+    deliveryDaysMax?: number | null;
     shippingZones?: { active?: boolean; freeDelivery?: boolean; deliveryFee?: number }[];
   };
   const out: Record<string, unknown> = {};
@@ -371,6 +412,9 @@ function offerPolicyLd(settings: SettingsT, price: number, currency: string) {
       '@type': 'OfferShippingDetails',
       shippingRate: { '@type': 'MonetaryAmount', value: (rate / 100).toFixed(2), currency },
       shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'SA' },
+      ...(c.deliveryDaysMax
+        ? { deliveryTime: { '@type': 'ShippingDeliveryTime', transitTime: { '@type': 'QuantitativeValue', minValue: Math.min(c.deliveryDaysMin ?? c.deliveryDaysMax, c.deliveryDaysMax), maxValue: c.deliveryDaysMax, unitCode: 'DAY' } } }
+        : {}),
     };
   }
   const days = Number(c.returnWindowDays ?? 7); // same default as the returns policy page and the return rules
@@ -395,7 +439,7 @@ async function homePage(c: Ctx): Promise<Built> {
   const t = T[lang];
   const seoTitle = L(settings?.seo?.title as Loc, lang);
   const desc = L(settings?.seo?.description as Loc, lang) || seoCopy.homeDescription(lang);
-  const [featured, faq] = await Promise.all([activeProducts({}, 24), publicFaqPage().catch(() => null)]);
+  const [featured, faq, home] = await Promise.all([activeProducts({}, 24), publicFaqPage().catch(() => null), catalog.homePayload().catch(() => null)]);
   const story = L((settings?.homepage as { brandStory?: Loc } | undefined)?.brandStory, lang) || t.story;
   const faqs = (faq?.items ?? []).filter((f) => L(f.question, lang) && L(f.answer, lang)).slice(0, 8);
   const name = L(settings?.business?.name as Loc, lang) || 'CELIBERY International';
@@ -413,6 +457,9 @@ async function homePage(c: Ctx): Promise<Built> {
     fullTitle: true,
     description: clip(desc),
     h1: seoTitle || seoCopy.homeTitle(lang),
+    kind: 'home',
+    hero: home && home.hero.enabled !== false ? (h1) => heroPicture(home, lang, h1) : undefined,
+    headTags: home ? `${heroPreloadTags(home, lang)}\n${homeDataTag(home)}` : undefined,
     body,
     image: logo || undefined,
     ld: [
@@ -429,14 +476,35 @@ async function shopPage(c: Ctx): Promise<Built> {
   const desc = seoCopy.shopDescription(lang, c.categories.map((x) => L(x.name as Loc, lang)));
   return {
     status: 200,
+    kind: 'list',
     title: seoCopy.shopTitle(lang),
     description: clip(desc),
     h1: t.shop,
-    body: `<nav aria-label="${esc(t.categories)}"><ul>${c.categories.map((x) => `<li><a href="${base}/${lang}/c/${esc(x.slug)}">${esc(L(x.name as Loc, lang))}</a></li>`).join('')}</ul></nav>${productList(items, lang, base)}`,
+    body: `<nav aria-label="${esc(t.categories)}"><ul>${c.categories.map((x) => `<li><a href="${base}/${lang}/c/${esc(x.slug)}">${esc(L(x.name as Loc, lang))}</a></li>`).join('')}</ul></nav>${productList(items, lang, base, 4)}`,
     crumbs: [{ name: t.shop, path: '/shop' }],
     ld: [{ '@type': 'CollectionPage', name: t.shop, url: `${base}/${lang}/shop`, mainEntity: itemListLd(items, lang, base, t.shop) }],
   };
 }
+
+type CompareRow = ReturnType<typeof catalog.compareRows>[number];
+/** The comparison table the app shows under a category's products (client CompareTable.tsx). */
+function compareHtml(rows: CompareRow[], lang: Lang, base: string) {
+  if (!rows.length) return '';
+  const t = T[lang];
+  const c = t.compareCols;
+  const cols: [string, (r: CompareRow) => string][] = [
+    [c.name, (r) => `<a href="${base}/${lang}/p/${esc(r.slug)}">${esc(L(r.name, lang))}</a>`],
+    [c.capacity, (r) => (r.capacityMah ? esc(`${r.capacityMah.toLocaleString('en-US')} mAh`) : '')],
+    [c.power, (r) => (r.powerW ? esc(`${r.powerW}W`) : '')],
+    [c.ports, (r) => esc(L(r.ports, lang) || r.connectors.map((x) => CONNECTOR_TEXT[x] ?? x).join(lang === 'ar' ? '، ' : ', '))],
+    [c.weight, (r) => esc(L(r.weight, lang))],
+    [c.flight, (r) => (r.flight ? esc(t.flight[r.flight]) : '')],
+    [c.price, (r) => esc(sar(r.price, lang))],
+  ];
+  const shown = cols.filter(([, cell]) => rows.some((r) => cell(r)));
+  return `<section><h2>${esc(t.compare)}</h2><div class="seo-table"><table><thead><tr>${shown.map(([h]) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${shown.map(([, cell], i) => (i ? `<td>${cell(r) || '—'}</td>` : `<th scope="row">${cell(r)}</th>`)).join('')}</tr>`).join('')}</tbody></table></div></section>`;
+}
+const CONNECTOR_TEXT: Record<string, string> = { 'usb-c': 'USB-C', 'usb-a': 'USB-A', lightning: 'Lightning', 'micro-usb': 'Micro-USB', magsafe: 'MagSafe', wireless: 'Wireless', bluetooth: 'Bluetooth', 'aux-3.5mm': '3.5 mm', 'car-12v': '12V' };
 
 async function categoryPage(c: Ctx, slug: string): Promise<Built | null> {
   const { lang, base } = c;
@@ -458,6 +526,7 @@ async function categoryPage(c: Ctx, slug: string): Promise<Built | null> {
     : '';
   return {
     status: 200,
+    kind: 'list',
     title: L(seo?.title, lang) || seoCopy.categoryTitle(lang, name, slug),
     description: clip(L(seo?.description, lang) || desc),
     h1: name,
@@ -465,7 +534,7 @@ async function categoryPage(c: Ctx, slug: string): Promise<Built | null> {
     noindex: items.length === 0,
     // Only the category's own text is page content (the storefront shows it too); the automatic
     // summary is used for the meta description alone.
-    body: `${paras(own)}${productList(items, lang, base)}${guideBlock}${guideList(found.guides as Guide[], lang, base)}${others.length ? `<nav aria-label="${esc(t.categories)}"><h2>${esc(t.categories)}</h2><ul>${others.map((x) => `<li><a href="${base}/${lang}/c/${esc(x.slug)}">${esc(L(x.name as Loc, lang))}</a></li>`).join('')}</ul></nav>` : ''}`,
+    body: `${paras(own)}${productList(items, lang, base, 4)}${compareHtml(found.compare, lang, base)}${guideBlock}${guideList(found.guides as Guide[], lang, base)}${others.length ? `<nav aria-label="${esc(t.categories)}"><h2>${esc(t.categories)}</h2><ul>${others.map((x) => `<li><a href="${base}/${lang}/c/${esc(x.slug)}">${esc(L(x.name as Loc, lang))}</a></li>`).join('')}</ul></nav>` : ''}`,
     image: (cat as { image?: { url?: string } }).image?.url || items[0]?.images?.[0]?.url,
     crumbs: [
       { name: t.shop, path: '/shop' },
@@ -490,12 +559,15 @@ type FullProduct = Awaited<ReturnType<typeof catalog.getProduct>> & {
   guides?: Guide[];
   sku?: string;
   model?: string;
+  gtin?: string;
+  isBundle?: boolean;
+  warrantyMonths?: number;
   price: number;
   compareAtPrice?: number | null;
   available?: boolean;
   dataSource?: string;
   reviews?: { average?: number; count?: number } | null;
-  attributes?: { color?: { name?: Loc } | null } | null;
+  attributes?: { capacityMah?: number | null; powerW?: number | null; connectors?: string[] | null; color?: { name?: Loc } | null } | null;
 };
 
 async function productPage(c: Ctx, slug: string): Promise<Built | null> {
@@ -518,14 +590,20 @@ async function productPage(c: Ctx, slug: string): Promise<Built | null> {
   const images = gallery.map((i) => i.url);
   const url = `${base}/${lang}/p/${slug}`;
   const related = (p.related ?? []) as ListProduct[];
+  // The page's own questions and answers, as shown by the app (client ProductFaq.tsx).
+  const store = await catalog.publicSettings();
+  const faqs: Qa[] = p.dataSource === 'demo' ? [] : productFaq(p, store as Parameters<typeof productFaq>[1], lang);
+  const range = p.available && store.commerce.shippingAvailable ? deliveryRange(store.commerce, lang) : '';
   const body = [
     // Alt text: the admin's own description of the photo, else the product name (numbered after the first).
-    gallery.length ? gallery.slice(0, 8).map((im, i) => `<img src="${esc(im.url)}" alt="${esc(L(im.alt, lang) || (i === 0 ? name : `${name} ${i + 1}`))}" width="1200" height="1200">`).join('') : '',
-    `<p><strong>${esc(price)}</strong> — ${esc(t.priceVat)}. ${esc(p.available ? t.inStock : t.outOfStock)}.</p>`,
+    gallery.length ? `<div class="ssr-gallery">${gallery.slice(0, 8).map((im, i) => `<img ${photoAttrs(im.url, i === 0 ? GALLERY_SIZES : '96px')} alt="${esc(L(im.alt, lang) || (i === 0 ? name : `${name} ${i + 1}`))}" width="1200" height="1200"${i === 0 ? ' fetchpriority="high"' : ' loading="lazy"'}>`).join('')}</div>` : '',
+    `<p><strong>${esc(price)}</strong> — ${esc(t.priceVat)}. ${esc(p.available ? t.inStock : t.outOfStock)}.${range ? ` ${esc(t.delivery)}: ${esc(range)}.` : ''}</p>`,
+    settings?.reviews?.enabled && p.reviews?.count ? `<p>${esc(t.rating(Number(p.reviews.average ?? 0).toFixed(1), p.reviews.count))}</p>` : '',
     p.sku ? `<p>SKU: ${esc(p.sku)}${p.model ? ` · ${lang === 'ar' ? 'الموديل' : 'Model'}: ${esc(p.model)}` : ''}</p>` : '',
     short ? `<p>${esc(short)}</p>` : '',
     long ? `<section>${richHtml(long)}</section>` : '',
     specs.length ? `<section><h2>${esc(t.specs)}</h2><table><tbody>${specs.map((s) => `<tr><th scope="row">${esc(L(s.label, lang))}</th><td>${esc(L(s.value, lang))}</td></tr>`).join('')}</tbody></table></section>` : '',
+    faqs.length ? `<section><h2>${esc(t.faq)}</h2>${faqs.map((f) => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join('')}</section>` : '',
     cat?.slug ? `<p><a href="${base}/${lang}/c/${esc(cat.slug)}">${esc(L(cat.name, lang))}</a></p>` : '',
     guideList(p.guides, lang, base),
     related.length ? `<section><h2>${esc(t.related)}</h2>${productList(related, lang, base)}</section>` : '',
@@ -542,6 +620,7 @@ async function productPage(c: Ctx, slug: string): Promise<Built | null> {
             url,
             sku: p.sku,
             ...(p.model ? { mpn: p.model } : {}),
+            ...(p.gtin ? { gtin: p.gtin } : {}),
             brand: { '@type': 'Brand', name: 'CELIBERY' },
             description: clip(long || short || desc, 5000),
             // No `category`: Google reports our own category names as invalid; the breadcrumb names it.
@@ -567,9 +646,11 @@ async function productPage(c: Ctx, slug: string): Promise<Built | null> {
               ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: p.reviews.average, reviewCount: p.reviews.count, bestRating: 5, worstRating: 1 } }
               : {}),
           },
+          ...(faqs.length ? [{ '@type': 'FAQPage', mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }] : []),
         ];
   return {
     status: 200,
+    kind: 'product',
     title: L(p.seo?.title, lang) || seoCopy.productTitle(lang, name),
     description: clip(desc),
     h1: name,
@@ -595,11 +676,12 @@ async function bundlesPage(c: Ctx): Promise<Built> {
   const items = col?.products?.length ? (col.products as unknown as ListProduct[]) : await activeProducts({ isBundle: true });
   return {
     status: 200,
+    kind: 'list',
     title: t.bundles,
     description: clip(`${t.bundlesDesc} ${seoCopy.collectionDescription(lang, t.bundles, items.length)}`),
     h1: t.bundles,
     noindex: items.length === 0, // an empty list is a thin page
-    body: `<p>${esc(t.bundlesDesc)}</p>${productList(items, lang, base)}`,
+    body: `<p>${esc(t.bundlesDesc)}</p>${productList(items, lang, base, 4)}`,
     image: items[0]?.images?.[0]?.url,
     crumbs: [{ name: t.bundles, path: '/bundles' }],
     ld: [{ '@type': 'CollectionPage', name: t.bundles, url: `${base}/${lang}/bundles`, mainEntity: itemListLd(items, lang, base, t.bundles) }],
@@ -661,10 +743,11 @@ async function campaignPage(c: Ctx, slug: string): Promise<Built | null> {
   const items = (camp.products ?? []) as ListProduct[];
   return {
     status: 200,
+    kind: 'list',
     title,
     description: clip(text || seoCopy.collectionDescription(lang, title, items.length)),
     h1: title,
-    body: `${paras(text)}${productList(items, lang, base)}`,
+    body: `${paras(text)}${productList(items, lang, base, 4)}`,
     image: (camp as { heroImageUrl?: string }).heroImageUrl || items[0]?.images?.[0]?.url,
     crumbs: [{ name: title, path: `/campaign/${slug}` }],
     ld: [{ '@type': 'CollectionPage', name: title, url: `${base}/${lang}/campaign/${slug}`, mainEntity: itemListLd(items, lang, base, title) }],
@@ -684,12 +767,13 @@ async function collectionPage(c: Ctx, slug: string): Promise<Built | null> {
   const items = (col.products ?? []) as unknown as ListProduct[];
   return {
     status: 200,
+    kind: 'list',
     title,
     // /collection/bundles shows the same list as /bundles (the indexed address); empty lists are thin.
     noindex: slug === 'bundles' || items.length === 0,
     description: clip(text || seoCopy.collectionDescription(lang, title, items.length)),
     h1: title,
-    body: `${paras(text)}${productList(items, lang, base)}`,
+    body: `${paras(text)}${productList(items, lang, base, 4)}`,
     image: (col as { image?: { url?: string } }).image?.url || items[0]?.images?.[0]?.url,
     crumbs: [{ name: title, path: `/collection/${slug}` }],
     ld: [{ '@type': 'CollectionPage', name: title, url: `${base}/${lang}/collection/${slug}`, mainEntity: itemListLd(items, lang, base, title) }],
@@ -817,8 +901,6 @@ async function blogPostPage(c: Ctx, slug: string): Promise<Built | null> {
   };
 }
 
-const PRIVATE = new Set(['cart', 'checkout', 'track', 'wishlist', 'login', 'register', 'forgot-password', 'reset-password', 'account', 'search', 'sandbox-pay']);
-
 /** Builds the page for a storefront path (without the /ar or /en prefix). */
 export async function buildPage(lang: Lang, rest: string, base: string): Promise<Built> {
   const [settings, categories] = await Promise.all([getSettings(), catalog.listCategories()]);
@@ -827,7 +909,7 @@ export async function buildPage(lang: Lang, rest: string, base: string): Promise
   const [a, b] = parts;
   let page: Built | null = null;
   if (!a) page = await homePage(c);
-  else if (PRIVATE.has(a)) page = { status: 200, title: T[lang].brand, description: '', body: '', noindex: true };
+  else if (PRIVATE_PATH.test(rest)) page = { status: 200, title: T[lang].brand, fullTitle: true, description: '', body: '', noindex: true, shell: true };
   else if (parts.length === 1 && a === 'shop') page = await shopPage(c);
   else if (parts.length === 1 && a === 'bundles') page = await bundlesPage(c);
   else if (parts.length === 1 && a === 'faq') page = await faqPage(c);
@@ -856,17 +938,21 @@ export async function buildPage(lang: Lang, rest: string, base: string): Promise
 
 // ---- HTML ------------------------------------------------------------------------------------
 
-function chrome(c: { lang: Lang; base: string; categories: Ctx['categories'] }, pages: { slug: string; title: Loc }[], rest: string) {
+function chrome(c: { lang: Lang; base: string; categories: Ctx['categories']; logo?: string }, pages: { slug: string; title: Loc }[], rest: string) {
   const { lang, base } = c;
   const t = T[lang];
   const other: Lang = lang === 'ar' ? 'en' : 'ar';
-  const header = `<header><a href="${base}/${lang}">${esc(t.brand)}</a><nav aria-label="${esc(t.categories)}"><ul><li><a href="${base}/${lang}/shop">${esc(t.shop)}</a></li>${c.categories.map((x) => `<li><a href="${base}/${lang}/c/${esc(x.slug)}">${esc(L(x.name as Loc, lang))}</a></li>`).join('')}<li><a href="${base}/${lang}/bundles">${esc(t.bundles)}</a></li><li><a href="${base}/${lang}/blog">${esc(t.blog)}</a></li></ul></nav><a href="${base}/${other}${rest}" hreflang="${other}" lang="${other}">${esc(t.other)}</a></header>`;
-  const footer = `<footer><nav aria-label="${esc(t.policies)}"><ul><li><a href="${base}/${lang}/about">${esc(t.about)}</a></li><li><a href="${base}/${lang}/blog">${esc(t.blog)}</a></li><li><a href="${base}/${lang}/faq">${esc(t.faq)}</a></li><li><a href="${base}/${lang}/support">${esc(t.support)}</a></li><li><a href="${base}/${lang}/contact">${esc(t.contact)}</a></li><li><a href="${base}/${lang}/track">${esc(t.track)}</a></li>${pages.map((p) => `<li><a href="${base}/${lang}/page/${esc(p.slug)}">${esc(L(p.title, lang) || p.slug)}</a></li>`).join('')}</ul></nav><p>© ${new Date().getFullYear()} CELIBERY International</p></footer>`;
+  // The storefront's own header classes: the bar looks the same before and after the app starts.
+  const logo = c.logo
+    ? `<span class="logo logo--brand logo--upload"><img src="${esc(trimmedLogo(c.logo))}" alt="${esc(t.brand)}"></span>`
+    : `<span class="logo logo--brand"><img src="/brand/celibery-logo-480.webp" srcset="/brand/celibery-logo-480.webp 480w, /brand/celibery-logo-960.webp 960w" sizes="(min-width: 960px) 160px, 128px" width="480" height="107" alt="${esc(t.brand)}"></span>`;
+  const header = `<header class="header ssr-head"><div class="container header__bar"><a class="header__brand" href="${base}/${lang}">${logo}</a><nav class="ssr-nav" aria-label="${esc(t.categories)}"><ul><li><a href="${base}/${lang}/shop">${esc(t.shop)}</a></li>${c.categories.map((x) => `<li><a href="${base}/${lang}/c/${esc(x.slug)}">${esc(L(x.name as Loc, lang))}</a></li>`).join('')}<li><a href="${base}/${lang}/bundles">${esc(t.bundles)}</a></li><li><a href="${base}/${lang}/blog">${esc(t.blog)}</a></li></ul></nav><a href="${base}/${other}${rest}" hreflang="${other}" lang="${other}">${esc(t.other)}</a></div></header>`;
+  const footer = `<footer class="ssr-foot"><nav aria-label="${esc(t.policies)}"><ul><li><a href="${base}/${lang}/about">${esc(t.about)}</a></li><li><a href="${base}/${lang}/blog">${esc(t.blog)}</a></li><li><a href="${base}/${lang}/faq">${esc(t.faq)}</a></li><li><a href="${base}/${lang}/support">${esc(t.support)}</a></li><li><a href="${base}/${lang}/contact">${esc(t.contact)}</a></li><li><a href="${base}/${lang}/track">${esc(t.track)}</a></li>${pages.map((p) => `<li><a href="${base}/${lang}/page/${esc(p.slug)}">${esc(L(p.title, lang) || p.slug)}</a></li>`).join('')}</ul></nav><p>© ${new Date().getFullYear()} CELIBERY International</p></footer>`;
   return { header, footer };
 }
 
 const breadcrumbHtml = (crumbs: Crumb[], lang: Lang, base: string) =>
-  `<nav aria-label="breadcrumb"><ol><li><a href="${base}/${lang}">${esc(T[lang].home)}</a></li>${crumbs.map((x) => `<li><a href="${base}/${lang}${x.path}">${esc(x.name)}</a></li>`).join('')}</ol></nav>`;
+  `<nav class="ssr-crumbs" aria-label="breadcrumb"><ol><li><a href="${base}/${lang}">${esc(T[lang].home)}</a></li>${crumbs.map((x) => `<li><a href="${base}/${lang}${x.path}">${esc(x.name)}</a></li>`).join('')}</ol></nav>`;
 
 const breadcrumbLd = (crumbs: Crumb[], lang: Lang, base: string) => ({
   '@type': 'BreadcrumbList',
@@ -882,7 +968,7 @@ export function pageQuery(rest: string, page: unknown): string {
   return n > 1 && LISTING_PATH.test(rest) ? `?page=${n}` : '';
 }
 
-export function renderHtml(template: string, page: Built, opts: { lang: Lang; rest: string; base: string; header: string; footer: string; query?: string }) {
+export function renderHtml(template: string, page: Built, opts: { lang: Lang; rest: string; base: string; header: string; footer: string; query?: string; data?: string }) {
   const { lang, base } = opts;
   const rest = `${opts.rest}${opts.query ?? ''}`;
   const url = `${base}/${lang}${rest}`;
@@ -916,23 +1002,29 @@ export function renderHtml(template: string, page: Built, opts: { lang: Lang; re
   ];
   const graph = [...(page.ld ?? []), ...(page.crumbs?.length ? [breadcrumbLd(page.crumbs, lang, base)] : [])];
   if (graph.length && page.status === 200) head.push(ldScript({ '@context': 'https://schema.org', '@graph': graph }, 'celibery-ssr-ld'));
-  const main = `${page.crumbs?.length ? breadcrumbHtml(page.crumbs, lang, base) : ''}<main>${page.h1 ? `<h1>${esc(page.h1)}</h1>` : ''}${page.body}</main>`;
+  const h1 = page.h1 ? `<h1>${esc(page.h1)}</h1>` : '';
+  const crumbs = page.crumbs?.length ? breadcrumbHtml(page.crumbs, lang, base) : '';
+  const main = `<main class="ssr-main ssr-main--${page.kind ?? 'text'}">${page.hero && h1 ? page.hero(h1) : ''}<div class="container">${crumbs}${page.hero && h1 ? '' : h1}${page.body}</div></main>`;
+  // Replacements are functions: "$" in stored text must never be read as a replacement pattern.
   let html = template
-    .replace(/<html[^>]*>/i, `<html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">`)
+    .replace(/<html[^>]*>/i, () => `<html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">`)
     .replace(/<title>[\s\S]*?<\/title>/i, '')
     .replace(/<meta\s+name="description"[^>]*>/i, '');
-  html = html.replace(/<\/head>/i, `${head.filter(Boolean).join('\n')}\n</head>`);
-  html = html.replace(/<div id="root"><\/div>/i, `<div id="root">${opts.header}${main}${opts.footer}</div>`);
+  html = html.replace(/<\/head>/i, () => `${[...head, page.headTags].filter(Boolean).join('\n')}\n</head>`);
+  if (opts.data) html = html.replace(/<\/body>/i, () => `${opts.data}\n</body>`);
+  if (page.shell) return html; // the app draws it; the page's <noscript> note stays
+  html = html.replace(/<noscript>[^<]*<\/noscript>/i, ''); // the content below is readable without JavaScript
+  html = html.replace(/<div id="root"><\/div>/i, () => `<div id="root">${opts.header}${main}${opts.footer}</div>`);
   return html;
 }
 
 // ---- template and Express handler ------------------------------------------------------------
 
 const FALLBACK_TEMPLATE = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="root"></div></body></html>';
-let cachedTemplate: { html: string; at: number } | null = null;
+let cachedTemplate: { html: string; at: number; dir?: string } | null = null;
 
 async function loadTemplate(clientDir?: string): Promise<string> {
-  if (cachedTemplate && Date.now() - cachedTemplate.at < 5 * 60_000) return cachedTemplate.html;
+  if (cachedTemplate && cachedTemplate.dir === clientDir && Date.now() - cachedTemplate.at < 5 * 60_000) return cachedTemplate.html;
   let html = '';
   try {
     if (clientDir) html = fs.readFileSync(path.join(clientDir, 'index.html'), 'utf8');
@@ -945,23 +1037,30 @@ async function loadTemplate(clientDir?: string): Promise<string> {
     /* fall back below */
   }
   if (!html.includes('<div id="root"></div>')) html = FALLBACK_TEMPLATE;
-  cachedTemplate = { html, at: Date.now() };
+  cachedTemplate = { html, at: Date.now(), dir: clientDir };
   return html;
 }
 
+/** Longest a person waits for a page nobody has opened since the last change; the app page follows after that. */
+const PEOPLE_MAX_MS = 4000;
+
 /**
- * GET /, /ar…, /en… for crawlers. On Vercel only crawlers are routed here (vercel.json `has`
- * user-agent rule), so every request is rendered; on a single server, people fall through to the
- * normal storefront (express.static + index.html).
+ * GET /, /ar…, /en…. On a single server everybody gets the rendered page; on Vercel only crawlers are
+ * routed here (vercel.json `has` user-agent rule). Without a storefront build (API-only servers) people
+ * fall through.
  */
 export function prerender(clientDir?: string) {
   return async (req: Request, res: Response, next: NextFunction) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
-    if (!process.env.VERCEL && !isBot(req.get('user-agent'))) return next();
-    const m = /^\/(ar|en)(\/.*)?$/.exec(req.path);
+    const bot = Boolean(process.env.VERCEL) || isBot(req.get('user-agent'));
+    if (!bot && !clientDir) return next();
+    let m = /^\/(ar|en)(\/.*)?$/.exec(req.path);
     if (!m) {
-      if (req.path === '/' || req.path === '') return res.redirect(301, '/ar');
-      return next();
+      if (req.path !== '/' && req.path !== '') return next();
+      if (bot) return res.redirect(301, '/ar');
+      // People: the Arabic homepage at once (its canonical is /ar). The app then opens the visitor's
+      // saved language, and client/public/theme-init.js sends English readers to /en before anything shows.
+      m = ['/ar', 'ar'] as unknown as RegExpExecArray;
     }
     const lang = m[1] as Lang;
     const rest = (m[2] ?? '').replace(/\/+$/, '');
@@ -971,26 +1070,39 @@ export function prerender(clientDir?: string) {
       if (!databaseReady()) throw new Error('database not ready');
       const query = pageQuery(rest, req.query.page);
       const render = async () => {
-        const [template, page, pages, categories] = await Promise.all([
+        const [template, page, pages, categories, settings, data] = await Promise.all([
           loadTemplate(clientDir),
           buildPage(lang, rest, base),
           Page.find({ status: 'approved' }).select('slug title').sort({ slug: 1 }).lean(),
           catalog.listCategories(),
+          getSettings(),
+          clientDir ? pageDataTag(lang, rest) : '',
         ]);
-        const { header, footer } = chrome({ lang, base, categories }, pages as unknown as { slug: string; title: Loc }[], rest);
-        return { status: page.status, noindex: Boolean(page.noindex), html: renderHtml(template, page, { lang, rest, base, header, footer, query }) };
+        if (clientDir && template === FALLBACK_TEMPLATE) throw new Error('no storefront build');
+        const { header, footer } = chrome({ lang, base, categories, logo: (settings?.brand as { logoUrl?: string } | undefined)?.logoUrl }, pages as unknown as { slug: string; title: Loc }[], rest);
+        const bing = (settings?.tracking as { bingVerification?: string } | undefined)?.bingVerification;
+        if (bing) page.headTags = `${page.headTags ?? ''}<meta name="msvalidate.01" content="${esc(bing)}">`;
+        return { status: page.status, noindex: Boolean(page.noindex), keep: page.status === 200 && !page.shell, html: renderHtml(template, page, { lang, rest, base, header, footer, query, data }) };
       };
       // Rendered pages are kept in the public cache, which every admin change clears, so Googlebot gets
       // the same page in a fraction of the time (measured 23 Dec 2026: 0.7-1.3 s to first byte for
-      // crawlers vs 0.5 s for people). Only found pages are kept: any mistyped address would otherwise
-      // take a cache slot.
+      // crawlers vs 0.5 s for people). Only found public pages are kept: any mistyped address or order
+      // number would otherwise take a cache slot.
       let page: Awaited<ReturnType<typeof render>>;
       try {
-        page = await cached(`prerender:${lang}:${rest}:${query}`, async () => {
+        const ready = cached(`prerender:${lang}:${rest}:${query}`, async () => {
           const out = await render();
-          if (out.status !== 200) throw new NotCached(out);
+          if (!out.keep) throw new NotCached(out);
           return out;
         });
+        if (bot) page = await ready;
+        else {
+          let timer: NodeJS.Timeout | undefined;
+          const late = new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error('render took too long')), PEOPLE_MAX_MS);
+          });
+          page = await Promise.race([ready, late]).finally(() => clearTimeout(timer));
+        }
       } catch (e) {
         if (!(e instanceof NotCached)) throw e;
         page = e.page;
@@ -998,7 +1110,10 @@ export function prerender(clientDir?: string) {
       const html = page.html;
       res.status(page.status);
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.setHeader('Cache-Control', page.status === 200 ? 'public, max-age=0, s-maxage=600, stale-while-revalidate=86400' : 'public, max-age=0, s-maxage=60');
+      // Single server: always revalidated, so a deploy or an admin change shows at once and no shared cache
+      // keeps a page that names bundles a new deploy removed. (The render itself comes from memory.)
+      if (!process.env.VERCEL) res.setHeader('Cache-Control', 'no-cache');
+      else res.setHeader('Cache-Control', page.status === 200 ? 'public, max-age=0, s-maxage=600, stale-while-revalidate=86400' : 'public, max-age=0, s-maxage=60');
       res.setHeader('X-Robots-Tag', page.noindex || page.status !== 200 ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1');
       return res.send(html);
     } catch (e) {
@@ -1013,7 +1128,7 @@ export function prerender(clientDir?: string) {
 
 /** A rendered page that must not be cached (not found, gone): carried out of `cached()` to be sent as is. */
 class NotCached extends Error {
-  constructor(readonly page: { status: number; noindex: boolean; html: string }) {
+  constructor(readonly page: { status: number; noindex: boolean; keep: boolean; html: string }) {
     super('not cached');
   }
 }

@@ -31,7 +31,7 @@ async function main() {
   await seedDemo();
   await Settings.updateOne({ key: 'store' }, { $set: { 'business.whatsappNumber': '966500000000' } });
 
-  const password = crypto.randomBytes(12).toString('base64url') + '1a';
+  const password = process.env.E2E_ADMIN_PASSWORD || crypto.randomBytes(12).toString('base64url') + '1a';
   const email = 'e2e-admin@test.local';
   const role = await Role.findOne({ key: 'admin' }).lean();
   await User.create({ type: 'staff', name: 'E2E Admin', email, passwordHash: await hashPassword(password), role: role!._id });

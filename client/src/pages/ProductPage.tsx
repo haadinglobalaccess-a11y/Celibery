@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { ProductBuyMore, ProductPerks } from '../components/ProductBuyExtras';
 import { ProductCard, ProductImage } from '../components/ProductCard';
+import { ProductFaq } from '../components/ProductFaq';
 import { ProductReviews, Stars } from '../components/ProductReviews';
 import { BuyTogether, DesktopBuyBar, productFacts, ProductStory, useRelatedFill } from '../components/ProductSalesExtras';
 import { ProductTrust } from '../components/ProductTrust';
@@ -14,6 +15,7 @@ import { formatDate, L } from '../lib/format';
 import { useApi } from '../lib/hooks';
 import { absoluteUrl, useSeo } from '../lib/useSeo';
 import { seoCopy } from '../lib/seoCopy';
+import { trackShop } from '../lib/tracking';
 import type { ProductDetail } from '../lib/types';
 import { useCart } from '../state/cart';
 import { useMoney } from '../state/currency';
@@ -47,6 +49,17 @@ export default function ProductPage() {
     return () => clearTimeout(id);
   }, [justAdded]);
 
+  // One product view per product (the page view of this address is sent first).
+  const viewed = useRef('');
+  useEffect(() => {
+    if (!data || !settings || viewed.current === data.sku) return;
+    const id = setTimeout(() => {
+      viewed.current = data.sku;
+      trackShop('view_item', [{ id: data.sku, name: data.name.en, price: data.price, quantity: 1 }]);
+    }, 800);
+    return () => clearTimeout(id);
+  }, [data, settings]);
+
   const fill = useRelatedFill(data, typeof data?.category === 'object' ? data.category?.slug : undefined);
   const name = data ? L(data.name, lang) : '';
   const seoDescription =
@@ -62,6 +75,7 @@ export default function ProductPage() {
           name,
           sku: data.sku,
           ...(data.model ? { mpn: data.model } : {}),
+          ...(data.gtin ? { gtin: data.gtin } : {}),
           brand: { '@type': 'Brand', name: 'CELIBERY' },
           ...(seoDescription ? { description: seoDescription } : {}),
           image: (data.images ?? []).map((i) => absoluteUrl(i.url)).filter(Boolean),
@@ -245,6 +259,8 @@ export default function ProductPage() {
           </dl>
         </div>
       </section>
+
+      <ProductFaq product={data} />
 
       {data.isBundle && data.bundleContents.length ? (
         <section className="cx-pdp__section cx-inbox" aria-labelledby="cx-inbox-title">

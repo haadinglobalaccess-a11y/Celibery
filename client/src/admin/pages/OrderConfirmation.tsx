@@ -256,3 +256,78 @@ export function OrderConfirmationPanel({ orderId, canWrite }: { orderId: string;
     </section>
   );
 }
+
+type ReviewRequest = { available: boolean; reason: 'not_delivered' | 'no_number' | 'reviews_off' | null; message: string; link: string | null; requestedAt: string | null; reviewed: boolean };
+const REVIEW_TXT = {
+  en: {
+    title: 'Ask for a review',
+    intro: 'Send this to every customer after delivery, happy or not, and never offer a discount for it: rewarded or selected reviews break Google\u2019s rules. If the customer replies with a review, enter it in Reviews with its source.',
+    open: 'Open WhatsApp & Send',
+    message: 'Prepared message',
+    asked: 'Last opened',
+    reviewed: 'This order already has a review.',
+    not_delivered: 'Available once the order is delivered.',
+    no_number: 'The customer\u2019s phone is not a valid WhatsApp number.',
+    reviews_off: 'Reviews are switched off in Settings → Notifications & reviews.',
+  },
+  ar: {
+    title: 'طلب تقييم',
+    intro: 'أرسلها إلى كل عميل بعد التوصيل، راضيًا كان أو لا، ولا تعرض خصمًا مقابلها: التقييمات المدفوعة أو المنتقاة تخالف قواعد Google. إذا رد العميل بتقييم فأدخله في صفحة التقييمات مع ذكر مصدره.',
+    open: 'افتح واتساب وأرسل',
+    message: 'الرسالة الجاهزة',
+    asked: 'آخر فتح',
+    reviewed: 'يوجد تقييم لهذا الطلب.',
+    not_delivered: 'متاح بعد توصيل الطلب.',
+    no_number: 'رقم جوال العميل ليس رقم واتساب صحيحًا.',
+    reviews_off: 'التقييمات متوقفة من الإعدادات ← الإشعارات والتقييمات.',
+  },
+};
+
+/** Admin → Orders → order → "Ask for a review": the prepared, neutral WhatsApp message for a delivered order. */
+export function ReviewRequestPanel({ orderId, canWrite }: { orderId: string; canWrite: boolean }) {
+  const { lang, dt } = useAT();
+  const x = REVIEW_TXT[lang];
+  const { data } = useApi<ReviewRequest>(`/api/admin/order-notifications/orders/${orderId}/review-request`);
+  const [view, setView] = useState<ReviewRequest | null>(null);
+  const [err, setErr] = useState<unknown>(null);
+  const v = view ?? data;
+  if (!v) return null;
+  return (
+    <section className="a-card" aria-labelledby="od-review" data-testid="review-request">
+      <div className="a-card__head">
+        <h2 id="od-review">{x.title}</h2>
+      </div>
+      <ErrorBox error={err} />
+      {v.reviewed ? <p className="a-muted">{x.reviewed}</p> : null}
+      {!v.available ? (
+        <p className="a-muted">{v.reason ? x[v.reason] : null}</p>
+      ) : (
+        <>
+          <p className="a-footnote">{x.intro}</p>
+          <details style={{ margin: '6px 0' }}>
+            <summary>{x.message}</summary>
+            <p style={{ whiteSpace: 'pre-wrap', margin: '6px 0' }} dir="auto">
+              {v.message}
+            </p>
+          </details>
+          {canWrite && v.link ? (
+            <a
+              className="a-btn a-btn--primary a-btn--sm"
+              href={v.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => void post<ReviewRequest>(`/api/admin/order-notifications/orders/${orderId}/review-request/opened`).then(setView).catch(setErr)}
+            >
+              {x.open}
+            </a>
+          ) : null}
+          {v.requestedAt ? (
+            <p className="a-sub">
+              {x.asked}: {dt(v.requestedAt)}
+            </p>
+          ) : null}
+        </>
+      )}
+    </section>
+  );
+}

@@ -50,6 +50,8 @@ const ProductSchema = new Schema(
     slug: { type: String, required: true, unique: true, trim: true, lowercase: true },
     sku: { type: String, required: true, unique: true, trim: true, uppercase: true },
     model: { type: String, default: '', trim: true },
+    /** Barcode number (GTIN / EAN / UPC) as printed on the box; never invented. */
+    gtin: { type: String, default: '', trim: true },
     name: { type: LocalizedSchema, required: true },
     shortDescription: { type: LocalizedSchema, default: () => ({}) },
     description: { type: LocalizedSchema, default: () => ({}) },

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { cachedGet } from '../lib/hooks';
+import { cachedGet, inlinePayload } from '../lib/hooks';
 import type { PublicSettings } from '../lib/types';
 
 const SettingsCtx = createContext<PublicSettings | null>(null);
@@ -60,7 +60,8 @@ function writeSnapshot(s: PublicSettings) {
 /** Loads public store settings once and applies the configurable brand accent colour (Q2). */
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<PublicSettings | null>(() => {
-    const snap = readSnapshot();
+    // The copy that came with this page is newer than the one kept on the device.
+    const snap = inlinePayload<PublicSettings>('/api/settings/public') ?? readSnapshot();
     if (snap) applyBrandAccent(snap.brand?.accentColor);
     return snap;
   });

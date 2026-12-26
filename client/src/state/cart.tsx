@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { trackShop } from '../lib/tracking';
 import type { Localized, ProductCardData } from '../lib/types';
 
 /**
@@ -9,7 +10,7 @@ import type { Localized, ProductCardData } from '../lib/types';
 export type CartItem = {
   productId: string;
   quantity: number;
-  snapshot: { slug: string; name: Localized; image: string; price: number; model?: string };
+  snapshot: { slug: string; name: Localized; image: string; price: number; model?: string; sku?: string };
 };
 
 type CartCtx = {
@@ -79,11 +80,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const add = useCallback((p: ProductCardData, qty = 1) => {
     if (!Number.isInteger(qty) || qty < 1) return;
     qty = Math.min(99, qty);
-    setPeek({ item: { productId: p._id, quantity: qty, snapshot: { slug: p.slug, name: p.name, image: p.images?.[0]?.url ?? '', price: p.price, model: p.model } }, added: qty, key: Date.now() });
+    trackShop('add_to_cart', [{ id: p.sku, name: p.name.en, price: p.price, quantity: qty }]);
+    setPeek({ item: { productId: p._id, quantity: qty, snapshot: { slug: p.slug, name: p.name, image: p.images?.[0]?.url ?? '', price: p.price, model: p.model, sku: p.sku } }, added: qty, key: Date.now() });
     setItems((cur) => {
       const existing = cur.find((i) => i.productId === p._id);
       if (existing) return cur.map((i) => (i.productId === p._id ? { ...i, quantity: Math.min(99, i.quantity + qty) } : i));
-      return [...cur, { productId: p._id, quantity: qty, snapshot: { slug: p.slug, name: p.name, image: p.images?.[0]?.url ?? '', price: p.price, model: p.model } }];
+      return [...cur, { productId: p._id, quantity: qty, snapshot: { slug: p.slug, name: p.name, image: p.images?.[0]?.url ?? '', price: p.price, model: p.model, sku: p.sku } }];
     });
   }, []);
   const setQty = useCallback((productId: string, qty: number) => {

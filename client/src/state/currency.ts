@@ -6,27 +6,22 @@ import { BASE_CURRENCY, formatMoney, validRate } from '../lib/currency';
 /**
  * Selected display currency for the storefront.
  *
- * Priority (never reordered):
- *  1. the customer's manual choice (localStorage, kept across visits);
- *  2. the currency of the country the API detected from the visitor's IP;
- *  3. SAR (detection failed, unsupported country, or no valid rate).
- * Automatic detection only ever updates the detected currency; it can never overwrite a manual choice.
+ * Prices are SAR for everybody until the customer picks another currency in the header; the choice is
+ * kept across visits. The visitor's country is never looked up and never changes the currency: the
+ * price on the page must be the price in Google and in the structured data (audit, 25 Dec 2026). A
+ * chosen currency without a valid rate falls back to SAR.
  *
- * The last detection + rates are kept on the device, so returning visitors render in their currency
- * on the first paint (no reload, no flash). The API is asked again in the background at most once
- * an hour — never per navigation, and never blocking rendering.
+ * The last rates are kept on the device, so a returning customer's chosen currency is there on the
+ * first paint. The API is asked again in the background at most once an hour.
  */
 
 const PREF_KEY = 'celibery.currency.pref.v1';
-// v2: earlier detections behind Railway's Singapore edge could be wrong (SGD in Pakistan) — re-detect once.
-const CTX_KEY = 'celibery.currency.ctx.v2';
+// v3: rates only (v2 also held a currency detected from the visitor's country, no longer used).
+const CTX_KEY = 'celibery.currency.ctx.v3';
 const REFRESH_AFTER_MS = 60 * 60_000;
 const CODE_RX = /^[A-Z]{3}$/;
 
 export type CurrencyContext = {
-  country: string | null;
-  /** Currency for the detected country (SAR when unknown/unsupported). */
-  currency: string;
   /** 1 SAR = rates[CODE] CODE. */
   rates: Record<string, number>;
   ratesUpdatedAt: string | null;
@@ -39,9 +34,6 @@ export type CurrencyView = {
   /** Currency prices are shown in right now. */
   code: string;
   rate: number;
-  mode: 'manual' | 'auto';
-  /** Currency automatic detection chose (what "Automatic" means). */
-  detected: string;
   /** Currencies that can be selected (have a valid rate), SAR first. */
   available: string[];
   /** True when prices are shown in something other than the SAR charge currency. */
@@ -72,10 +64,8 @@ function sanitise(raw: unknown, savedAt: number): CurrencyContext | null {
   if (r.rates && typeof r.rates === 'object') {
     for (const [k, v] of Object.entries(r.rates as Record<string, unknown>)) if (CODE_RX.test(k) && k !== BASE_CURRENCY && validRate(v)) rates[k] = v;
   }
-  const currency = typeof r.currency === 'string' && CODE_RX.test(r.currency) && rates[r.currency] ? r.currency : BASE_CURRENCY;
-  const country = typeof r.country === 'string' && /^[A-Z]{2}$/.test(r.country) ? r.country : null;
   const ratesUpdatedAt = typeof r.ratesUpdatedAt === 'string' ? r.ratesUpdatedAt : null;
-  return { country, currency, rates, ratesUpdatedAt, savedAt };
+  return { rates, ratesUpdatedAt, savedAt };
 }
 
 function readCtx(): CurrencyContext | null {
@@ -103,12 +93,11 @@ function setState(next: State) {
 
 function resolve(s: State): CurrencyView {
   const rates = s.ctx?.rates ?? { [BASE_CURRENCY]: 1 };
-  const detected = s.ctx?.currency && validRate(rates[s.ctx.currency]) ? s.ctx.currency : BASE_CURRENCY;
-  const wanted = s.pref ?? detected;
+  const wanted = s.pref ?? BASE_CURRENCY;
   const rate = wanted === BASE_CURRENCY ? 1 : rates[wanted];
   const code = validRate(rate) ? wanted : BASE_CURRENCY; // no valid rate → original SAR prices
   const available = Object.keys(rates).filter((k) => validRate(rates[k]));
-  return { code, rate: code === BASE_CURRENCY ? 1 : (rate as number), mode: s.pref ? 'manual' : 'auto', detected, available, converted: code !== BASE_CURRENCY };
+  return { code, rate: code === BASE_CURRENCY ? 1 : (rate as number), available, converted: code !== BASE_CURRENCY };
 }
 
 let viewFor: State | null = null;
@@ -126,7 +115,7 @@ const subscribe = (l: () => void) => {
 };
 
 let inflight: Promise<void> | null = null;
-/** Fetches detection + rates in the background. Never throws; failures keep the current state. */
+/** Fetches the rates in the background. Never throws; failures keep the current state. */
 export function refreshCurrency(force = false): Promise<void> {
   if (!force && state.ctx && Date.now() - state.ctx.savedAt < REFRESH_AFTER_MS) return Promise.resolve();
   inflight ??= get<unknown>('/api/currency/context')
@@ -156,12 +145,11 @@ export function initCurrency() {
   }
 }
 
-/** Manual choice (takes priority over detection and is remembered), or null to return to automatic. */
-export function setCurrency(code: string | null) {
-  const pref = code && CODE_RX.test(code) ? code : null;
+/** The customer's choice, remembered on the device (SAR clears it). */
+export function setCurrency(code: string) {
+  const pref = CODE_RX.test(code) && code !== BASE_CURRENCY ? code : null;
   safeSet(PREF_KEY, pref);
   setState({ ...state, pref });
-  if (!pref) void refreshCurrency(); // back to automatic: re-check the country if the copy is old
 }
 
 export function useCurrency(): CurrencyView {

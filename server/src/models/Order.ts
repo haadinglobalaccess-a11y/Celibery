@@ -117,9 +117,22 @@ const OrderSchema = new Schema(
     /** Refund ledger ids already added to refundedAmount / released from the reservation (exactly-once guards). */
     appliedRefunds: { type: [{ type: Schema.Types.ObjectId, ref: 'Refund' }], default: [] },
     releasedRefunds: { type: [{ type: Schema.Types.ObjectId, ref: 'Refund' }], default: [] },
+    /**
+     * Only when the customer accepted marketing cookies: what the ad platforms need to match the sale
+     * (modules/tracking/conversions.ts). Everything but consent and sentAt is deleted once it is reported.
+     */
+    marketing: {
+      type: new Schema(
+        { consent: Boolean, sentAt: Date, ip: String, userAgent: String, fbp: String, fbc: String, ttp: String, ttclid: String, scid: String, scclid: String },
+        { _id: false },
+      ),
+      default: undefined,
+    },
     customerNote: { type: String, default: '', maxlength: 500 },
     internalNotes: { type: String, default: '', maxlength: 2000 },
     history: { type: [HistorySchema], default: [] },
+    /** When staff opened the WhatsApp review request (modules/reviews/review-request.ts). */
+    reviewRequestedAt: { type: Date },
     paidAt: { type: Date },
     cancelledAt: { type: Date },
   },

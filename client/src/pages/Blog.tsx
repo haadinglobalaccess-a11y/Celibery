@@ -30,7 +30,7 @@ function PostTile({ post }: { post: PostCard }) {
   return (
     <article className="cx-post">
       <Link to={p(`/blog/${post.slug}`)} className="cx-post__media" tabIndex={-1} aria-hidden="true">
-        {post.coverImage?.url ? <img {...responsiveImg(post.coverImage.url, '(max-width: 767px) 100vw, 33vw', [480, 800, 1200])} alt="" loading="lazy" decoding="async" /> : <span className="cx-post__mark">CELIBERY</span>}
+        {post.coverImage?.url ? <img {...responsiveImg(post.coverImage.url, '(max-width: 767px) 100vw, 33vw', [480, 800, 1200])} alt={L(post.title, lang)} loading="lazy" decoding="async" /> : <span className="cx-post__mark">CELIBERY</span>}
       </Link>
       <div className="cx-post__body">
         {post.publishedAt ? <time dateTime={post.publishedAt}>{dateText(post.publishedAt, lang)}</time> : null}

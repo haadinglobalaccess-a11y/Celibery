@@ -21,7 +21,7 @@ export function SupportLauncher({ raised = false }: { raised?: boolean }) {
     <>
       <button
         type="button"
-        className={`sc-fab ${raised ? 'sc-fab--raised' : ''} ${s?.business?.whatsappNumber ? 'sc-fab--stacked' : ''}`}
+        className={`sc-fab ${raised ? 'sc-fab--raised' : ''}`}
         aria-label={label}
         aria-expanded={open}
         title={label}

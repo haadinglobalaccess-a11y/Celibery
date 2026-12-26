@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 /**
  * Storefront AI Customer Support chat (UI). The chatbot is switched on through the public settings
- * response and /api/support-ai/* answers are fixed in the browser; the server side (real catalogue
+ * response (and the copy of it inside the page) and /api/support-ai/* answers are fixed in the browser; the server side (real catalogue
  * and order data, verification, isolation from the admin assistant, tickets) is covered by
  * server/tests/support-ai.test.ts.
  */
@@ -25,6 +25,20 @@ async function enableChat(page: Page, over: Record<string, unknown> = {}) {
     body.data.supportChat = supportChat(over);
     await route.fulfill({ response: res, json: body });
   });
+  // The page carries the same settings (server/src/modules/seo/page-data.ts).
+  await page.route(
+    (url) => /^\/(ar|en)(\/|$)/.test(url.pathname),
+    async (route) => {
+      if (route.request().resourceType() !== 'document') return route.fallback();
+      const res = await route.fetch();
+      const html = (await res.text()).replace(/(<script type="application\/json" id="celibery-page-data">)(.*?)(<\/script>)/s, (_all, open: string, json: string, close: string) => {
+        const answers = JSON.parse(json);
+        answers['/api/settings/public'].data.supportChat = supportChat(over);
+        return open + JSON.stringify(answers).replace(/</g, '\\u003c') + close;
+      });
+      await route.fulfill({ response: res, body: html });
+    },
+  );
 }
 
 const reply = (text: string, blocks: unknown[] = []) => ({ ok: true, data: { token: 'tok_' + 'a'.repeat(30), conversationId: '0123456789abcdef01234567', message: { id: 'abcdefabcdefabcdefabcdef', role: 'assistant', text, blocks } } });

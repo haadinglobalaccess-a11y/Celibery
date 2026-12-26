@@ -4,6 +4,7 @@ import { hasBundles, L } from '../lib/format';
 import { cloudinaryAt } from '../lib/media';
 import { useCached } from '../lib/hooks';
 import type { HomeData } from '../lib/types';
+import { CONSENT_EVENT, isConfigured } from '../lib/tracking';
 import { useSettings, whatsappLink } from '../state/settings';
 import { storeCopy } from '../storefront/copy';
 import { Icon, WhatsAppGlyph } from './Icon';
@@ -210,6 +211,13 @@ export function Footer() {
                 <li><Link to={p('/page/refunds')}>{t.footer.refunds}</Link></li>
                 <li><Link to={p('/page/warranty')}>{t.footer.warranty}</Link></li>
                 <li><Link to={p('/page/privacy')}>{t.footer.privacy}</Link></li>
+                {isConfigured(s?.tracking) ? (
+                  <li>
+                    <button type="button" className="footer__cookies" onClick={() => window.dispatchEvent(new Event(CONSENT_EVENT))}>
+                      {lang === 'ar' ? 'إعدادات ملفات الارتباط' : 'Cookie settings'}
+                    </button>
+                  </li>
+                ) : null}
                 <li><Link to={p('/page/terms')}>{t.footer.terms}</Link></li>
                 <li><Link to={p('/page/payment-security')}>{t.footer.paymentSecurity}</Link></li>
               </ul>
@@ -258,7 +266,8 @@ export function WhatsAppFab({ raised = false }: { raised?: boolean }) {
   const s = useSettings();
   const { t } = useI18n();
   const link = whatsappLink(s?.business?.whatsappNumber);
-  if (!link) return null; // only shown once the client's real number is configured (Q34)
+  // One floating button: the support chat, which offers WhatsApp too, takes this one's place.
+  if (!link || s?.supportChat?.enabled) return null; // only shown once the client's real number is configured (Q34)
   return (
     <a className={`wa-fab ${raised ? 'wa-fab--raised' : ''}`} href={link} target="_blank" rel="noopener noreferrer" aria-label={t.common.whatsapp}>
       <WhatsAppGlyph size={32} />

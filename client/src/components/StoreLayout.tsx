@@ -7,6 +7,7 @@ import type { HomeData } from '../lib/types';
 import { Footer, WhatsAppFab } from './Footer';
 import { Header } from './Header';
 import { SupportLauncher } from './SupportLauncher';
+import { Tracking } from './Tracking';
 import { Spinner } from './ui';
 
 function Shell() {
@@ -41,6 +42,7 @@ function Shell() {
       <Footer />
       <WhatsAppFab raised={isProduct} />
       <SupportLauncher raised={isProduct} />
+      <Tracking />
     </>
   );
 }

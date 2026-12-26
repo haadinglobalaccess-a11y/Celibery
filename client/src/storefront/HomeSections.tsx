@@ -78,9 +78,9 @@ export function CategoryUniverse({ data }: { data: HomeData }) {
           {data.categories.map((cat, i) => {
             const v = visualFor(data, cat);
             return (
-              <Link key={cat._id} to={p(`/c/${cat.slug}`)} className="cx-lineup__card" data-testid="category-tile" data-fx="rise" style={{ '--d': `${i * 70}ms` } as CSSProperties}>
-                <span className="cx-lineup__media" aria-hidden="true">
-                  <ArtFrame src={v.url} image={v.image} category={cat.slug} sizes="(max-width: 639px) 80vw, (max-width: 1023px) 46vw, 420px" />
+              <Link key={cat._id} to={p(`/c/${cat.slug}`)} aria-label={L(cat.name, lang)} className="cx-lineup__card" data-testid="category-tile" data-fx="rise" style={{ '--d': `${i * 70}ms` } as CSSProperties}>
+                <span className="cx-lineup__media">
+                  <ArtFrame src={v.url} image={v.image} alt={L(cat.name, lang)} category={cat.slug} sizes="(max-width: 639px) 80vw, (max-width: 1023px) 46vw, 420px" />
                 </span>
                 {/* Name and arrow under the artwork, as on the range tiles (no product count). */}
                 <span className="cx-lineup__copy">
@@ -137,8 +137,8 @@ export function CategoryRange({ data }: { data: HomeData }) {
                     {c.shopNow} <Arrow />
                   </span>
                 </span>
-                <span className="cx-range__media" aria-hidden="true">
-                  <ArtFrame src={v.url} image={v.image} category={cat.slug} sizes={i < 2 ? '(max-width: 959px) 92vw, 46vw' : '(max-width: 959px) 46vw, 23vw'} />
+                <span className="cx-range__media">
+                  <ArtFrame src={v.url} image={v.image} alt={name} category={cat.slug} sizes={i < 2 ? '(max-width: 959px) 92vw, 46vw' : '(max-width: 959px) 46vw, 23vw'} />
                 </span>
               </Link>
             );
@@ -201,7 +201,7 @@ export function FlagshipCampaigns({ data }: { data: HomeData }) {
                   </span>
                 ) : null}
                 <Link to={p(`/p/${pr.slug}`)} className="cx-flag__media" tabIndex={-1} aria-hidden="true">
-                  <ArtFrame className="cx-flag__art" src={pr.images[0].url} image={pr.images[0]} category={catSlug(pr)} sizes="(max-width: 959px) 92vw, 46vw" />
+                  <ArtFrame className="cx-flag__art" src={pr.images[0].url} image={pr.images[0]} alt={L(pr.images[0].alt, lang) || name} category={catSlug(pr)} sizes="(max-width: 959px) 92vw, 46vw" />
                   <span className="cx-flag__sweep" aria-hidden="true" />
                 </Link>
               </div>
@@ -230,7 +230,7 @@ export function CampaignGallery({ data }: { data: HomeData }) {
             <Link key={cp._id} to={p(`/campaign/${cp.slug}`)} className="cx-campaign" data-fx="split" style={cp.accentColor ? ({ '--cx-campaign': cp.accentColor } as CSSProperties) : undefined}>
               <picture className="cx-campaign__media">
                 {cp.heroMobileImageUrl ? <source media="(max-width: 639px)" srcSet={cloudinarySrcSet(cp.heroMobileImageUrl, [480, 800, 1200]) || cp.heroMobileImageUrl} sizes="100vw" /> : null}
-                <img {...responsiveImg(cp.heroImageUrl || '/placeholders/lifestyle.svg', '(max-width: 959px) 100vw, 50vw')} alt="" loading="lazy" decoding="async" />
+                <img {...responsiveImg(cp.heroImageUrl || '/placeholders/lifestyle.svg', '(max-width: 959px) 100vw, 50vw')} alt={L(cp.title, lang)} loading="lazy" decoding="async" />
               </picture>
               <span className="cx-campaign__body">
                 <strong>{L(cp.title, lang)}</strong>
@@ -249,7 +249,7 @@ export function CampaignGallery({ data }: { data: HomeData }) {
                 ) : (
                   <picture>
                     {L(b.mobileImageUrl, lang) ? <source media="(max-width: 639px)" srcSet={cloudinarySrcSet(L(b.mobileImageUrl, lang), [480, 800, 1200]) || L(b.mobileImageUrl, lang)} sizes="100vw" /> : null}
-                    <img {...responsiveImg(L(b.imageUrl, lang) || '/placeholders/lifestyle.svg', '(max-width: 959px) 100vw, 50vw')} alt="" loading="lazy" decoding="async" />
+                    <img {...responsiveImg(L(b.imageUrl, lang) || '/placeholders/lifestyle.svg', '(max-width: 959px) 100vw, 50vw')} alt={L(b.title, lang)} loading="lazy" decoding="async" />
                   </picture>
                 )}
               </span>
@@ -425,7 +425,7 @@ export function BrandStory({ data }: { data: HomeData }) {
           </p>
         </div>
         <figure className="cx-story__media" data-fx="split">
-          <img {...responsiveImg(data.brandStory.imageUrl || '/placeholders/lifestyle.svg', '(max-width: 959px) 100vw, 50vw')} alt="" loading="lazy" decoding="async" />
+          <img {...responsiveImg(data.brandStory.imageUrl || '/placeholders/lifestyle.svg', '(max-width: 959px) 100vw, 50vw')} alt={t.home.storyTitle} loading="lazy" decoding="async" />
         </figure>
       </div>
     </section>

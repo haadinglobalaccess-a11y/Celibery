@@ -40,6 +40,8 @@ export const addressInput = z.object({
   notes: z.string().trim().max(300).default(''),
 });
 
+const adId = z.string().regex(/^[\w.~-]{1,500}$/).optional().catch(undefined);
+
 export const checkoutSchema = z.object({
   idempotencyKey: z.string().trim().min(16).max(80).regex(/^[A-Za-z0-9_-]+$/),
   items: cartItems,
@@ -50,6 +52,11 @@ export const checkoutSchema = z.object({
   customerNote: z.string().trim().max(500).default(''),
   lang: z.enum(['ar', 'en']).default('ar'),
   saveAddress: z.boolean().optional().default(false),
+  /** Sent only by customers who accepted marketing cookies: the ad platforms' own click and browser IDs. */
+  tracking: z
+    .object({ consent: z.literal(true), fbp: adId, fbc: adId, ttp: adId, ttclid: adId, scid: adId, scclid: adId })
+    .optional()
+    .catch(undefined),
   /** Saved-checkout token (Abandoned checkouts): links that draft to this order. Never used for pricing. */
   draftToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/).optional(),
 });

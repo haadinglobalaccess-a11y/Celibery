@@ -127,14 +127,14 @@ describe('server-rendered pages for crawlers', () => {
     expect(h).toMatch(/href="[^"]+\/en\/faq"/);
     expect(h).toMatch(/href="[^"]+\/ar\/p\/celibery-power-bank-60000mah-cel211" hreflang="ar"/);
     // The app still boots on top of it.
-    expect(h).toContain('<div id="root"><header>');
+    expect(h).toContain('<div id="root"><header');
     expect(r.headers['x-robots-tag']).toMatch(/^index, follow/);
   });
 
   it('Arabic page is right-to-left with Arabic text', async () => {
     const h = (await bot(`/ar/p/${slug}`)).text;
     expect(h).toContain('<html lang="ar" dir="rtl">');
-    expect(h).toContain('<h1>باور بانك سليبري 60000</h1>');
+    expect(h).toContain('<h1>باور بانك سيليبري 60000</h1>');
     expect(h).toContain('324.95 ر.س');
     expect(h).toContain('<meta property="og:locale" content="ar_SA">');
   });
@@ -216,13 +216,13 @@ describe('server-rendered pages for crawlers', () => {
     } else expect(r.status).toBe(404); // no published FAQ in this store → not indexed
   });
 
-  it('private pages are noindex; "/" sends crawlers to Arabic; people get the normal storefront', async () => {
+  it('private pages are noindex; "/" sends crawlers to Arabic; without a storefront build people fall through', async () => {
     const cart = await bot('/en/cart');
     expect(cart.text).toContain('<meta name="robots" content="noindex, follow">');
     const root = await bot('/');
     expect(root.status).toBe(301);
     expect(root.headers.location).toBe('/ar');
-    // A browser is not rendered here (falls through; this test app does not serve the client).
+    // This test app has no storefront build to put the page in (see seo-routing.test.ts for one that has).
     const human = await request(app).get(`/en/p/${slug}`).set('User-Agent', CHROME);
     expect(human.text).not.toContain('<h1>CELIBERY Power Bank');
   });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, get } from './api';
-import { isFresh, isPublicPath, loadPublic, peekPublic } from './swr';
+import { isFresh, isPublicPath, loadPublic, peekPublic, seedPublic, type ApiResult } from './swr';
 
 type State<T> = { data: T | null; error: ApiError | null; loading: boolean };
 
@@ -82,6 +82,32 @@ if (typeof document !== 'undefined') {
     el.remove();
   }
 }
+
+/**
+ * The first page's own API answers (server/src/modules/seo/page-data.ts), keyed by path. Catalogue
+ * paths go to the shared public cache; settings and the category list are read through `cachedGet`.
+ */
+if (typeof document !== 'undefined') {
+  const el = document.getElementById('celibery-page-data');
+  if (el?.textContent) {
+    try {
+      const answers = JSON.parse(el.textContent) as Record<string, ApiResult<unknown>>;
+      for (const [path, res] of Object.entries(answers)) {
+        seedPublic(path, res);
+        if (path === '/api/settings/public' || path === '/api/categories') {
+          inlineData.set(path, { data: res.data, json: JSON.stringify(res.data) });
+          cache.set(path, Promise.resolve(res.data));
+        }
+      }
+    } catch {
+      /* a damaged block: the page loads its data from the API instead */
+    }
+  }
+  el?.remove();
+}
+
+/** A payload that came with the page (undefined when it did not). */
+export const inlinePayload = <T>(path: string) => inlineData.get(path)?.data as T | undefined;
 
 export function invalidateCache(path?: string) {
   if (path) cache.delete(path);

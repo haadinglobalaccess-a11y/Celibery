@@ -88,11 +88,13 @@ export function createApp(opts: { serveClient?: string } = {}): Express {
 
   // Content-Security-Policy (lib/csp.ts — the same policy is written into index.html at build time
   // and sent by Vercel for the static site). JSON API responses get an even stricter policy.
-  const siteCsp = buildCsp({
+  const cspOptions = {
     connectSrc: [uploadOrigin(), dsnOrigin(process.env.VITE_SENTRY_DSN), env.CSP_CONNECT_SRC],
     reportUri: env.CSP_REPORT_URI || undefined,
     upgradeInsecureRequests: isProd,
-  });
+  };
+  const siteCsp = buildCsp({ ...cspOptions, tracking: true });
+  const adminCsp = buildCsp(cspOptions); // no measurement tags where customer data is managed
   app.use(
     helmet({
       contentSecurityPolicy: false, // set below: one policy for pages, a stricter one for the API
@@ -102,7 +104,7 @@ export function createApp(opts: { serveClient?: string } = {}): Express {
     }),
   );
   app.use((req, res, next) => {
-    res.setHeader('Content-Security-Policy', req.path.startsWith('/api/') ? API_CSP : siteCsp);
+    res.setHeader('Content-Security-Policy', req.path.startsWith('/api/') ? API_CSP : /^\/admin(\/|$)/i.test(req.path) ? adminCsp : siteCsp);
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(self)');
     next();
   });

@@ -31,6 +31,7 @@ export function rowToProduct(r: Record<string, string>, categoryId: string | und
     sku: r.sku,
     slug: r.slug,
     model: r.model ?? '',
+    gtin: r.gtin ?? '',
     category: categoryId ?? '',
     name: { ar: r.name_ar ?? '', en: r.name_en ?? '' },
     shortDescription: { ar: r.short_description_ar ?? '', en: r.short_description_en ?? '' },
@@ -98,6 +99,7 @@ export function rowToUpdate(r: Record<string, string>, existing: ExistingProduct
   const u: Record<string, unknown> = {};
   if (filled(r, 'slug')) u.slug = full.slug;
   if (filled(r, 'model')) u.model = full.model;
+  if (filled(r, 'gtin')) u.gtin = full.gtin;
   if (filled(r, 'category_slug')) u.category = categoryId ?? '';
   for (const [field, col] of LOCALIZED) {
     if (!filled(r, `${col}_ar`) && !filled(r, `${col}_en`)) continue;
@@ -262,11 +264,11 @@ export async function importProductsCsv(text: string, userId: string | undefined
 export const PRODUCT_CSV_COLUMNS = [
   'sku', 'slug', 'model', 'category_slug', 'name_ar', 'name_en', 'short_description_ar', 'short_description_en', 'description_ar', 'description_en',
   'price_sar', 'compare_at_price_sar', 'stock', 'status', 'featured', 'flagship', 'flagship_order', 'capacity_mah', 'power_w', 'connectors', 'color_key', 'color_name_ar', 'color_name_en',
-  'color_hex', 'warranty_months', 'series', 'tags', 'image_urls',
+  'color_hex', 'warranty_months', 'series', 'tags', 'image_urls', 'gtin',
 ];
 
 type ExportProduct = {
-  sku: string; slug: string; model?: string | null; category?: unknown; name?: { ar?: string | null; en?: string | null } | null;
+  sku: string; slug: string; model?: string | null; gtin?: string | null; category?: unknown; name?: { ar?: string | null; en?: string | null } | null;
   shortDescription?: { ar?: string | null; en?: string | null } | null; description?: { ar?: string | null; en?: string | null } | null;
   price: number; compareAtPrice?: number | null; stock: number; status: string; featured?: boolean | null; flagship?: boolean | null; flagshipOrder?: number | null; series?: string | null;
   tags?: string[] | null; images?: { url: string }[] | null; warrantyMonths?: number | null; dataSource?: string | null;
@@ -287,7 +289,7 @@ export function productToRow(p: ExportProduct, categorySlug: string, specColumns
     p.description?.ar ?? '', p.description?.en ?? '', sar(p.price), sar(p.compareAtPrice), String(p.stock ?? 0), p.status, p.featured ? 'yes' : 'no', p.flagship ? 'yes' : 'no', String(p.flagshipOrder ?? 0),
     a.capacityMah == null ? '' : String(a.capacityMah), a.powerW == null ? '' : String(a.powerW), (a.connectors ?? []).join('|'),
     a.color?.key ?? '', a.color?.name?.ar ?? '', a.color?.name?.en ?? '', a.color?.hex ?? '',
-    p.warrantyMonths == null ? '' : String(p.warrantyMonths), p.series ?? '', (p.tags ?? []).join('|'), (p.images ?? []).map((i) => i.url).join('|'),
+    p.warrantyMonths == null ? '' : String(p.warrantyMonths), p.series ?? '', (p.tags ?? []).join('|'), (p.images ?? []).map((i) => i.url).join('|'), p.gtin ?? '',
   ];
   for (let i = 0; i < specColumns; i++) {
     const s = p.specs?.[i];

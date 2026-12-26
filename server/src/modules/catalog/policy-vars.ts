@@ -19,9 +19,27 @@ const L = (l: Loc, lang: Lang) => (lang === 'ar' ? l?.ar || l?.en : l?.en || l?.
 
 const TOKEN = /\{\{\s*([a-zA-Z]+)\s*\}\}/g;
 
+/**
+ * Two standard lines of the privacy policy describe what the website does, so they follow what it
+ * actually does — also in a policy approved earlier: the country lookup no longer exists, and "no
+ * advertising cookies" is true only while no measurement tag is configured. Other wording is untouched.
+ */
+const COUNTRY_LOOKUP_LINE = /^- (?:An IP-to-country service, to show prices in your local currency\.|خدمة تحديد الدولة من عنوان IP، لعرض الأسعار بعملتك المحلية\.)\n?/gm;
+const NO_ADS_EN = '- We do not use advertising cookies or cookies that track you across other websites.';
+const NO_ADS_AR = '- لا نستخدم ملفات تعريف ارتباط إعلانية أو لتتبعك عبر مواقع أخرى.';
+const ADS_EN =
+  '- Only if you agree, we use analytics and advertising cookies (Google Analytics, Meta, TikTok and Snapchat) to measure visits and the results of our ads. If you place an order after agreeing, we also send these ad platforms the order value and items with your email and mobile number in a hashed form. You can change your choice at any time with "Cookie settings" at the bottom of every page.';
+const ADS_AR =
+  '- بموافقتك فقط، نستخدم ملفات تعريف ارتباط للتحليلات والإعلانات (Google Analytics وMeta وTikTok وSnapchat) لقياس الزيارات ونتائج إعلاناتنا. وإذا طلبت بعد موافقتك، نرسل إلى منصات الإعلان هذه قيمة الطلب ومنتجاته مع بريدك ورقم جوالك بصيغة مشفّرة (Hash). يمكنك تغيير اختيارك في أي وقت من "إعدادات ملفات الارتباط" أسفل كل صفحة.';
+function privacyFacts(text: string, tracking: boolean): string {
+  const out = text.replace(COUNTRY_LOOKUP_LINE, '');
+  return tracking ? out.replace(NO_ADS_EN, () => ADS_EN).replace(NO_ADS_AR, () => ADS_AR) : out;
+}
+
 /** Replaces placeholders; drops every line that contains a placeholder without a value. */
-export function renderPolicyText(text: string, vars: Record<string, string>): string {
-  if (!text || !text.includes('{{')) return text ?? '';
+export function renderPolicyText(stored: string, vars: Record<string, string>): string {
+  const text = privacyFacts(stored ?? '', Boolean(vars.adTracking));
+  if (!text.includes('{{')) return text;
   const out: string[] = [];
   for (const line of text.split('\n')) {
     let missing = false;
@@ -100,6 +118,7 @@ export async function policyVars(lang: Lang): Promise<Record<string, string>> {
   }
 
   return {
+    adTracking: s?.tracking?.ga4Id || s?.tracking?.metaPixelId || s?.tracking?.tiktokPixelId || s?.tracking?.snapPixelId ? '1' : '',
     storeName: L(b?.name as Loc, lang) || 'CELIBERY',
     legalName: L((b as { legalName?: Loc } | undefined)?.legalName, lang),
     address: L(b?.address as Loc, lang),
