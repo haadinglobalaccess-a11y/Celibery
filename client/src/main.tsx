@@ -89,5 +89,19 @@ const start = () =>
   );
 
 const pageChunk = root.childElementCount ? preloadPage(window.location.pathname) : null;
-if (pageChunk) void Promise.race([pageChunk.catch(() => undefined), new Promise((done) => setTimeout(done, 2500))]).then(start);
+/**
+ * Lets the browser draw the HTML page, with its main photo when that has already arrived, before React's
+ * first render. When stylesheet and script came together, the render ran first and the ready page stayed
+ * blank until it was done (28 Dec 2026, slow phone: 3.2 s to the first content instead of 0.8 s).
+ * Never waits longer than 300 ms; the timer also covers background tabs, where frames do not run.
+ */
+const painted = () =>
+  new Promise<void>((done) => {
+    setTimeout(done, 300);
+    const photo = root.querySelector<HTMLImageElement>('img[fetchpriority="high"]');
+    const ready = photo?.complete && photo.naturalWidth ? photo.decode().catch(() => undefined) : Promise.resolve();
+    void ready.then(() => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 0))));
+  });
+if (pageChunk) void Promise.all([painted(), Promise.race([pageChunk.catch(() => undefined), new Promise((done) => setTimeout(done, 2500))])]).then(start);
+else if (root.childElementCount) void painted().then(start);
 else start();

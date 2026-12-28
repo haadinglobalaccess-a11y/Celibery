@@ -127,7 +127,7 @@ export function BuyTogether({ product, category }: { product: ProductDetail; cat
           {items.map((x, i) => {
             const name = L(x.name, lang);
             const on = !off.includes(x._id);
-            const image = <ProductImage src={x.images?.[0]?.url} image={x.images?.[0]} alt="" sizes="150px" />;
+            const image = <ProductImage src={x.images?.[0]?.url} image={x.images?.[0]} alt="" sizes="92px" />;
             return (
               <li key={x._id} className={`cx-set__item ${on ? '' : 'is-off'}`}>
                 <span className="cx-set__img">
