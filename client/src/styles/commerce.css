@@ -51,6 +51,12 @@ html[lang='ar'] .storefront .cx-display { letter-spacing: 0; line-height: 1.4; }
 .storefront .cx-info__offer { margin: 0 0 40px; max-width: 760px; }
 .storefront .cx-info__offer h2 { font-size: 1.35rem; margin: 0 0 14px; }
 .storefront .cx-info__offer ul { margin: 0 0 14px; padding-inline-start: 20px; display: grid; gap: 8px; line-height: 1.7; }
+/* Support page: help topics, separated by hairlines */
+.storefront .cx-info__topics { margin: 0 0 40px; max-width: 760px; }
+.storefront .cx-info__topics section { padding-block: 22px; border-top: 1px solid var(--cx-line, #ddd); }
+.storefront .cx-info__topics h2 { font-size: 1.2rem; margin: 0 0 8px; }
+.storefront .cx-info__topics p { margin: 0 0 10px; line-height: 1.75; }
+.storefront .cx-info__topics a { display: inline-block; padding-block: 6px; color: var(--accent-text); font-weight: 600; }
 .storefront .cx-info__cats { list-style: none; padding: 0 !important; display: flex !important; flex-wrap: wrap; gap: 8px !important; }
 .storefront .cx-info__cats a { display: inline-block; padding: 7px 14px; border: 1px solid var(--cx-line, #ddd); border-radius: 999px; text-decoration: none; color: inherit; }
 .storefront .cx-info__cats a:hover { border-color: currentColor; }

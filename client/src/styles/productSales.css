@@ -95,7 +95,7 @@ html[lang='ar'] .storefront .cx-pdp .cx-pdp__title { letter-spacing: 0; line-hei
 .storefront .cx-pdp .cx-trust .cx-trust__item { position: relative; align-items: center; gap: 12px; min-height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; }
 .storefront .cx-pdp .cx-trust__icon { width: 24px; height: 24px; border-radius: 0; background: none; color: var(--accent-text); }
 .storefront .cx-pdp .cx-trust__text strong { font-size: 0.875rem; font-weight: 550; }
-.storefront .cx-pdp .cx-trust__more { position: absolute; inset: 0; margin: 0; font-size: 0; border-radius: inherit; }
+.storefront .cx-pdp .cx-trust__more { position: absolute; inset: 0; width: 100%; margin: 0; font-size: 0; border-radius: inherit; }
 .cx-pdp .cx-trust__item:has(a:hover) strong { text-decoration: underline; }
 
 /* ---------- Buy it together ---------- */

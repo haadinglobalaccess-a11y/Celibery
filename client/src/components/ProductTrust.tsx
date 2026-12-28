@@ -35,11 +35,11 @@ export function ProductTrust() {
               {href ? (
                 href.startsWith('/') ? (
                   <Link to={href} className="cx-trust__more">
-                    {t.trust.more}
+                    {t.trust.more}<span className="sr-only"> {t.trust.about(title)}</span>
                   </Link>
                 ) : (
                   <a href={href} className="cx-trust__more" rel="noopener noreferrer" target="_blank">
-                    {t.trust.more}
+                    {t.trust.more}<span className="sr-only"> {t.trust.about(title)}</span>
                   </a>
                 )
               ) : null}

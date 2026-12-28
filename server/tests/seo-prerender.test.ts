@@ -1,3 +1,4 @@
+import { supportTopics } from '../src/modules/seo/info-copy';
 import fs from 'node:fs';
 import path from 'node:path';
 import request from 'supertest';
@@ -87,6 +88,20 @@ describe('server-rendered pages for crawlers', () => {
     expect(contact).toContain('<title>Contact CELIBERY | Customer Service in Saudi Arabia</title>');
     expect(contact).toContain('<h2>What we can help with</h2>');
     expect((await bot('/en/support')).text).toContain('<title>How can we help? | CELIBERY</title>');
+  });
+
+  it('support page: help topics from the store settings, each with a link that says where it goes', async () => {
+    const en = (await bot('/en/support')).text;
+    const ar = (await bot('/ar/support')).text;
+    for (const h of ['Where is my order?', 'Delivery', 'Choosing the right product']) expect(en).toContain(`<h2>${h}</h2>`);
+    expect(en).toMatch(/href="[^"]+\/en\/page\/shipping">Shipping and delivery policy<\/a>/);
+    expect(ar).toContain('<h2>أين طلبي؟</h2>');
+    const words = ar.replace(/^[\s\S]*<main/, '<main').replace(/<\/main>[\s\S]*$/, '').replace(/<[^>]+>/g, ' ').trim().split(/\s+/);
+    expect(words.length).toBeGreaterThan(120);
+    // Figures follow the settings; a topic switched off there disappears.
+    const c = { freeDelivery: true, returnsEnabled: true, returnWindowDays: 7, warrantyEnabled: true, warrantyMonths: 24 };
+    expect(supportTopics('ar', c).map((x) => x.text).join(' ')).toMatch(/7 أيام[\s\S]*24 شهرًا/);
+    expect(supportTopics('en', { ...c, returnsEnabled: false, warrantyEnabled: false }).map((x) => x.path)).toEqual(['/track', '/page/shipping', '/blog']);
   });
 
   it('product page: one H1, title, description, canonical, hreflang, Open Graph and Product + Breadcrumb JSON-LD', async () => {

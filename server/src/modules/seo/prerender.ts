@@ -14,7 +14,7 @@ import { policyVars, renderPolicyText } from '../catalog/policy-vars';
 import { isBot } from './bots';
 import { TITLE_SUFFIX, categoryFacts, clipText, sarText, seoCopy } from './copy';
 import { heroPicture, heroPreloadTags, homeDataTag, photoAttrs, trimmedLogo } from './hero-preload';
-import { type InfoCommerce, infoFacts, infoTitle } from './info-copy';
+import { type InfoCommerce, infoFacts, infoTitle, supportTopics } from './info-copy';
 import { pageDataTag } from './page-data';
 import { type Qa, deliveryRange, productFaq } from './productFaq';
 import { PRIVATE_PATH } from './route-status';
@@ -323,6 +323,8 @@ function productList(items: ListProduct[], lang: Lang, base: string, eager = 0) 
 /** Same slots as the storefront's product cards, so the app reuses the downloaded photo. */
 const CARD_SIZES = '(max-width: 767px) 50vw, (max-width: 1279px) 30vw, 22vw';
 const GALLERY_SIZES = '(max-width: 899px) 100vw, 50vw';
+/** Thumbnails are 64px wide (client InteractiveProductGallery THUMB_SIZES). */
+const THUMB_SIZES = '64px';
 
 type Guide = { slug: string; title?: Loc; excerpt?: Loc };
 const guideList = (guides: Guide[] | undefined, lang: Lang, base: string) =>
@@ -596,7 +598,7 @@ async function productPage(c: Ctx, slug: string): Promise<Built | null> {
   const range = p.available && store.commerce.shippingAvailable ? deliveryRange(store.commerce, lang) : '';
   const body = [
     // Alt text: the admin's own description of the photo, else the product name (numbered after the first).
-    gallery.length ? `<div class="ssr-gallery">${gallery.slice(0, 8).map((im, i) => `<img ${photoAttrs(im.url, i === 0 ? GALLERY_SIZES : '96px')} alt="${esc(L(im.alt, lang) || (i === 0 ? name : `${name} ${i + 1}`))}" width="1200" height="1200"${i === 0 ? ' fetchpriority="high"' : ' loading="lazy"'}>`).join('')}</div>` : '',
+    gallery.length ? `<div class="ssr-gallery">${gallery.slice(0, 8).map((im, i) => `<img ${photoAttrs(im.url, i === 0 ? GALLERY_SIZES : THUMB_SIZES)} alt="${esc(L(im.alt, lang) || (i === 0 ? name : `${name} ${i + 1}`))}" width="1200" height="1200"${i === 0 ? ' fetchpriority="high"' : ' loading="lazy"'}>`).join('')}</div>` : '',
     `<p><strong>${esc(price)}</strong> — ${esc(t.priceVat)}. ${esc(p.available ? t.inStock : t.outOfStock)}.${range ? ` ${esc(t.delivery)}: ${esc(range)}.` : ''}</p>`,
     settings?.reviews?.enabled && p.reviews?.count ? `<p>${esc(t.rating(Number(p.reviews.average ?? 0).toFixed(1), p.reviews.count))}</p>` : '',
     p.sku ? `<p>SKU: ${esc(p.sku)}${p.model ? ` · ${lang === 'ar' ? 'الموديل' : 'Model'}: ${esc(p.model)}` : ''}</p>` : '',
@@ -798,10 +800,17 @@ function infoPage(c: Ctx, kind: 'about' | 'contact' | 'support'): Built {
       : kind === 'about'
       ? `<section><h2>${esc(facts.heading)}</h2><ul>${c.categories.map((x) => `<li><a href="${base}/${lang}/c/${esc(x.slug)}">${esc(L(x.name as Loc, lang))}</a></li>`).join('')}</ul><ul>${facts.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>`
       : `<section><h2>${esc(facts.heading)}</h2><ul>${facts.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>`;
+  const topics =
+    kind === 'support'
+      ? supportTopics(lang, settings?.commerce as InfoCommerce)
+          .map((x) => `<section><h2>${esc(x.title)}</h2><p>${esc(x.text)}</p><p><a href="${base}/${lang}${x.path}">${esc(x.link)}</a></p></section>`)
+          .join('')
+      : '';
   // The same content people see on these pages (client CustomerInfo.tsx): text, contacts, help links.
   const body = [
     kind === 'about' ? paras(story) : `<p>${esc(kind === 'contact' ? t.contactIntro : t.supportIntro)}</p>${contact ? `<ul>${contact}</ul>` : ''}`,
     offer,
+    topics,
     `<ul><li><a href="${base}/${lang}/faq">${esc(t.faqTitle)}</a></li><li><a href="${base}/${lang}/track">${esc(t.track)}</a></li><li><a href="${base}/${lang}/contact">${esc(t.contact)}</a></li></ul>`,
   ].join('');
   return { status: 200, title: kind === 'support' ? title : infoTitle(lang, kind), fullTitle: kind !== 'support', description: clip(kind === 'about' ? story : kind === 'contact' ? t.contactDesc : t.supportDesc), h1: title, body, crumbs: [{ name: title, path: `/${kind}` }], ld: [{ '@type': kind === 'about' ? 'AboutPage' : kind === 'contact' ? 'ContactPage' : 'WebPage', name: title }] };

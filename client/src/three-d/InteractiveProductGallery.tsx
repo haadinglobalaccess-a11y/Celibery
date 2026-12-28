@@ -16,6 +16,8 @@ export type GalleryItem = { kind: 'image'; image: Image; packaging?: boolean } |
 const HOVER_INTENT_MS = 90;
 /** `sizes` of the main frame photo; the background warm-up uses the same, so files are shared. */
 const MAIN_SIZES = '(max-width: 899px) 100vw, 50vw';
+/** Thumbnails are 64px wide; a larger value here made phones download 480px files for them. */
+const THUMB_SIZES = '64px';
 
 /**
  * Product-page gallery: one main frame with a strip of thumbnails underneath.
@@ -52,6 +54,7 @@ export function InteractiveProductGallery({ items, name, category, stageRef }: {
       for (const it of photos) {
         const img = new window.Image();
         img.decoding = 'async';
+        img.setAttribute('fetchpriority', 'low'); // never ahead of anything the visitor is looking at
         const set = srcSetFor(it.image);
         if (set) {
           img.sizes = MAIN_SIZES;
@@ -226,7 +229,7 @@ export function InteractiveProductGallery({ items, name, category, stageRef }: {
                   </span>
                 </>
               ) : (
-                <ProductImage src={it.image.url} image={it.image} sizes="96px" alt="" category={category} />
+                <ProductImage src={it.image.url} image={it.image} sizes={THUMB_SIZES} alt="" category={category} />
               )}
             </button>
           ))}

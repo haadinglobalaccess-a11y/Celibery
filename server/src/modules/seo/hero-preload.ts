@@ -104,7 +104,7 @@ export function heroPicture(home: Home, lang: 'ar' | 'en', h1: string): string {
 
 /** src/srcset/sizes of a product photo as the storefront asks for it (client ProductImage), so it is downloaded once. */
 export function photoAttrs(url: string, sizes: string): string {
-  const set = srcSet(url, [160, 480, 640, 800, 1200]);
+  const set = srcSet(url, [160, 240, 480, 640, 800, 1200]);
   return `src="${attr(url)}"${set ? ` srcset="${attr(set)}" sizes="${sizes}"` : ''}`;
 }
 
