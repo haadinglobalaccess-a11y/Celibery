@@ -314,7 +314,7 @@ export default function ProductPage() {
             </div>
             <ProductRail label={t.product.related}>
               {related.map((r, i) => (
-                <ProductCard key={r._id} product={r} categorySlug={category?.slug} index={i} sizes="(max-width: 639px) 74vw, (max-width: 1023px) 42vw, 25vw" />
+                <ProductCard key={r._id} product={r} categorySlug={category?.slug} index={i} sizes="(max-width: 639px) 40vw, (max-width: 1023px) 36vw, 270px" />
               ))}
             </ProductRail>
           </div>
