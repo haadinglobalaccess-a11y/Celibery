@@ -391,6 +391,13 @@ async function sitemapEntries(): Promise<string[]> {
     });
 }
 
+/** The sitemap's addresses with their dates (IndexNow, modules/seo/indexnow.ts). */
+export async function indexableUrls(): Promise<{ loc: string; lastmod?: Date }[]> {
+  return (await sitemapEntries()).flatMap((entry) =>
+    [...entry.matchAll(/<loc>([^<]+)<\/loc>(?:<lastmod>([^<]+)<\/lastmod>)?<xhtml/g)].map((m) => ({ loc: m[1].replace(/&amp;/g, '&'), lastmod: m[2] ? new Date(m[2]) : undefined })),
+  );
+}
+
 const URLSET_OPEN = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n';
 
 /** /sitemap.xml: the URL set, or a sitemap index once the catalogue outgrows one file. */

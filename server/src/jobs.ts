@@ -7,6 +7,8 @@ import { retryOrderNotifications } from './integrations/notifications/order-conf
 import { refreshRatesIfDue } from './modules/currency/rates.service';
 import { sweepRestock } from './modules/restock/restock.service';
 import { syncBundleStock } from './modules/catalog/bundles';
+import { submitIndexNow } from './modules/seo/indexnow';
+import { saveCrawlerVisits } from './modules/seo/crawler-visits';
 
 /**
  * Scheduled maintenance. On Vercel these run through Vercel Cron (vercel.json → /api/cron/*).
@@ -24,15 +26,17 @@ export async function runReservationJob() {
   // Bundle availability follows its items and schedule (also refreshed on every stock change).
   await syncBundleStock().catch(() => undefined);
   const restock = await sweepRestock();
-  return { ...reservations, checkouts, confirmations, restock };
+  const crawlers = await saveCrawlerVisits(); // never throws
+  return { ...reservations, checkouts, confirmations, restock, crawlers };
 }
 
-/** Refunds whose gateway outcome was uncertain, abandoned media uploads, and display exchange rates when due. */
+/** Refunds whose gateway outcome was uncertain, abandoned media uploads, display exchange rates when due, and changed pages for Bing (IndexNow). */
 export async function runMaintenanceJob() {
   const refunds = await reconcileOpenRefunds(50);
   const media = await cleanupAbandonedUploads(24, 100);
   const exchangeRates = await refreshRatesIfDue(); // never throws; display prices only
-  return { refunds, media, exchangeRates };
+  const indexNow = await submitIndexNow(); // never throws
+  return { refunds, media, exchangeRates, indexNow };
 }
 
 const RESERVATION_EVERY_MS = 5 * 60_000;

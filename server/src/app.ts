@@ -40,6 +40,8 @@ import { supportRoutes } from './modules/support-ai/support.routes';
 import { metricsSnapshot, requestMetrics } from './lib/metrics';
 import { requestContext } from './lib/request-context';
 import { bumpPublicCacheVersion } from './lib/public-cache';
+import { crawlerVisits } from './modules/seo/crawler-visits';
+import { indexNowKey } from './modules/seo/indexnow';
 import { databaseGate } from './middleware/db-gate';
 import type { NextFunction, Request, Response } from 'express';
 
@@ -73,6 +75,7 @@ export function createApp(opts: { serveClient?: string } = {}): Express {
   // Exactly the number of proxies in front of the app (TRUST_PROXY_HOPS): req.ip is then the real
   // client address and a forged X-Forwarded-For cannot dodge per-IP rate limits.
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
+  app.use(crawlerVisits);
 
   // Origin protection (ORIGIN_SHARED_SECRET): only traffic that came through the CDN/WAF is served.
   // Health checks stay open for the host's own probes; they reveal nothing.
@@ -183,6 +186,7 @@ export function createApp(opts: { serveClient?: string } = {}): Express {
   app.get('/sitemap-:n(\\d+).xml', databaseGate, ah(sitemapPart));
   app.get('/merchant-feed-:lang(ar|en).xml', databaseGate, ah(merchantFeed));
   app.get('/robots.txt', databaseGate, ah(robots));
+  app.get(`/${indexNowKey()}.txt`, (_req, res) => res.type('text/plain').send(indexNowKey()));
   app.get('/llms.txt', databaseGate, ah(llms));
   app.get('/llms-full.txt', databaseGate, ah(llmsFull));
 
