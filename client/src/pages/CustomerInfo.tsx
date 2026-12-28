@@ -6,7 +6,7 @@ import { L } from '../lib/format';
 import { useCached } from '../lib/hooks';
 import { responsiveImg } from '../lib/media';
 import { RichText } from '../components/RichText';
-import { infoFacts, infoTitle } from '../lib/infoCopy';
+import { infoFacts, infoTitle, supportTopics } from '../lib/infoCopy';
 import { useSeo } from '../lib/useSeo';
 import type { HomeData } from '../lib/types';
 import { useSettings } from '../state/settings';
@@ -62,6 +62,13 @@ export default function CustomerInfo({ mode }: { mode: 'about' | 'support' | 'co
       </ul> : null}
       <ul>{facts.items.map(x => <li key={x}>{x}</li>)}</ul>
     </section> : null}
+    {mode === 'support' ? <div className="cx-info__topics">
+      {supportTopics(lang, settings.commerce).map((x) => <section key={x.path}>
+        <h2>{x.title}</h2>
+        <p>{x.text}</p>
+        <Link to={p(x.path)}>{x.link}</Link>
+      </section>)}
+    </div> : null}
     <nav className="cx-info__links" aria-label={t.footer.help}>
       {[
         [p('/faq'), text('Frequently asked questions', 'الأسئلة الشائعة')],

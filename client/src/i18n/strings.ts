@@ -286,6 +286,7 @@ const ar = {
   trust: {
     label: 'ما نضمنه لك',
     more: 'اعرف المزيد',
+    about: (title: string) => `عن ${title}`,
   },
   errors: {
     generic: 'حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.',
@@ -821,6 +822,7 @@ const en: Dict = {
   trust: {
     label: 'Our promise',
     more: 'Learn more',
+    about: (title: string) => `about ${title}`,
   },
   errors: {
     generic: 'Something went wrong. Please try again.',

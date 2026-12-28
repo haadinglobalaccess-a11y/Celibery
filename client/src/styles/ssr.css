@@ -39,12 +39,26 @@
 .seo-text { display: block; margin-top: 4px; font-size: var(--fs-sm); color: var(--muted); }
 
 .ssr-gallery { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
-.ssr-gallery img { width: 72px; height: 72px; object-fit: contain; border-radius: 12px; background: var(--surface); }
-.ssr-gallery img:first-child { flex: 0 0 100%; width: 100%; height: auto; aspect-ratio: 1; max-height: 620px; border-radius: 20px; }
-@media (min-width: 900px) {
-  .ssr-main--product > .container { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 48px; align-content: start; }
+.ssr-gallery img { width: 64px; height: 64px; object-fit: contain; border-radius: 12px; background: var(--surface); }
+.ssr-gallery img:first-child { flex: 0 0 calc(100% + 2px); width: calc(100% + 2px); max-width: none; height: auto; aspect-ratio: 1; margin: -1px; border-radius: 24px; }
+/* The main photo has the place and size the app gives it (InteractiveProductGallery, productSales.css).
+   Measured 28 Dec 2026: the app drew it a fraction larger, so browsers counted it as a new, later
+   "largest content" (7.1 s instead of 2.7 s on a slow phone) although it was visible all along.
+   The 1px on each side covers sub-pixel rounding (379.9px against 380px). */
+.ssr-main--product > .container { display: flex; flex-direction: column; padding-block: 12px 24px; }
+.ssr-main--product > .container > .ssr-crumbs { order: -2; margin-bottom: 14px; }
+/* One line, as in the app: a long product name must not push the photo down */
+.ssr-main--product .ssr-crumbs ol { flex-wrap: nowrap; }
+.ssr-main--product .ssr-crumbs li { flex: none; margin-block: 0; }
+.ssr-main--product .ssr-crumbs li:last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ssr-main--product > .container > .ssr-gallery { order: -1; }
+@media (min-width: 960px) {
+  .ssr-main--product > .container { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(32px, 3.4vw, 52px); align-content: start; }
   .ssr-main--product .ssr-crumbs { grid-column: 1 / -1; }
-  .ssr-main--product .ssr-gallery { grid-column: 1; grid-row: 2 / span 12; align-content: flex-start; }
+  .ssr-main--product .ssr-gallery { display: grid; grid-template-columns: 68px minmax(0, 1fr); grid-template-rows: repeat(7, auto) 1fr; gap: 0 16px; align-content: start; grid-column: 1; grid-row: 2 / span 12; }
+  .ssr-main--product .ssr-gallery img { grid-column: 1; width: 64px; height: 64px; margin-bottom: 10px; }
+  .ssr-main--product .ssr-gallery img:first-child { grid-column: 2; grid-row: 1 / -1; width: calc(100% + 2px); height: auto; margin: -1px; }
+  .ssr-main--product .ssr-gallery img:only-child { grid-column: 1 / -1; }
   .ssr-main--product > .container > :not(.ssr-gallery, .ssr-crumbs) { grid-column: 2; }
 }
 
