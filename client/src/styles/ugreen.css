@@ -250,16 +250,16 @@ html[lang='ar'] .cx-strip__item {
 .cx-why__icon {
   display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
-  margin-bottom: 10px;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 14px;
   border-radius: 50%;
   background: var(--accent-soft);
   color: var(--accent-text);
 }
 .cx-why__icon .icon {
-  width: 24px;
-  height: 24px;
+  width: 34px;
+  height: 34px;
 }
 .cx-why__tile h3 {
   margin: 0;
@@ -299,8 +299,8 @@ html[lang='ar'] .cx-why__tile h3 {
     padding: 20px;
   }
   .cx-why__icon {
-    width: 44px;
-    height: 44px;
+    width: 56px;
+    height: 56px;
     margin-bottom: 0;
   }
   .cx-why__tile h3 {
