@@ -66,13 +66,13 @@ export const esc = (s: unknown) =>
 const L = (v: Loc, lang: Lang) => brandSpelling(v?.[lang] || v?.[lang === 'ar' ? 'en' : 'ar'] || '').trim();
 /** Stored text may hold light markup (rich text): crawlers get clean sentences. */
 const plain = (s: string) => s.replace(/<[^>]+>/g, ' ').replace(/\[([^\]\n]{1,200})\]\([^)\s]{1,1000}\)/g, '$1').replace(/[*_#>`]/g, '').replace(/[ \t]+/g, ' ').trim();
-/** A category buying guide: blank-line paragraphs, with "## " and "### " lines as headings. */
-const guideHtml = (s: string) =>
+/** A category buying guide: one paragraph per line, "## " and "### " lines as headings, [label](link) as links. */
+const guideHtml = (s: string, base: string) =>
   (s || '')
     .split(/\r?\n/)
     .map((x) => x.trim())
     .filter(Boolean)
-    .map((x) => (x.startsWith('### ') ? `<h3>${esc(plain(x.slice(4)))}</h3>` : x.startsWith('## ') ? `<h2>${esc(plain(x.slice(3)))}</h2>` : `<p>${esc(plain(x))}</p>`))
+    .map((x) => (x.startsWith('### ') ? `<h3>${esc(plain(x.slice(4)))}</h3>` : x.startsWith('## ') ? `<h2>${esc(plain(x.slice(3)))}</h2>` : richHtml(x, base)))
     .join('');
 
 const paras = (s: string) =>
@@ -524,7 +524,7 @@ async function categoryPage(c: Ctx, slug: string): Promise<Built | null> {
   const guide = L((cat as { guide?: Loc }).guide, lang);
   const faqs = ((cat as { faqs?: { question?: Loc; answer?: Loc }[] }).faqs ?? []).map((f) => ({ q: L(f.question, lang), a: L(f.answer, lang) })).filter((f) => f.q && f.a);
   const guideBlock = guide || faqs.length
-    ? `<section>${guideHtml(guide)}${faqs.length ? `<h2>${esc(t.faq)}</h2>${faqs.map((f) => `<h3>${esc(f.q)}</h3>${paras(f.a)}`).join('')}` : ''}</section>`
+    ? `<section>${guideHtml(guide, base)}${faqs.length ? `<h2>${esc(t.faq)}</h2>${faqs.map((f) => `<h3>${esc(f.q)}</h3>${paras(f.a)}`).join('')}` : ''}</section>`
     : '';
   return {
     status: 200,

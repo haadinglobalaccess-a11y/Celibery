@@ -1,9 +1,11 @@
 import { useI18n } from '../i18n/I18n';
 import { L } from '../lib/format';
 import type { Category } from '../lib/types';
+import { InlineText } from './RichText';
 
 /**
- * A category's buying guide and questions, below its products (Admin → Categories). The server
+ * A category's buying guide and questions, below its products (Admin → Categories). Guide paragraphs
+ * may hold [label](link) links to products and guides. The server
  * render for crawlers shows the same text (seo/prerender.ts → categoryPage).
  */
 export function CategoryGuide({ category }: { category?: Category }) {
@@ -16,7 +18,7 @@ export function CategoryGuide({ category }: { category?: Category }) {
     <section className="container cx-catguide" data-testid="category-guide">
       {lines.length ? (
         <div className="cx-catguide__text">
-          {lines.map((x, i) => (x.startsWith('### ') ? <h3 key={i}>{x.slice(4)}</h3> : x.startsWith('## ') ? <h2 key={i}>{x.slice(3)}</h2> : <p key={i}>{x}</p>))}
+          {lines.map((x, i) => (x.startsWith('### ') ? <h3 key={i}>{x.slice(4)}</h3> : x.startsWith('## ') ? <h2 key={i}>{x.slice(3)}</h2> : <p key={i}><InlineText text={x} /></p>))}
         </div>
       ) : null}
       {faqs.length ? (
