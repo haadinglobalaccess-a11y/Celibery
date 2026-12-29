@@ -278,9 +278,6 @@ html[lang='ar'] .cx-why__tile h3 {
   font-size: 0.9375rem;
   line-height: 1.6;
 }
-.cx-why__tile .pay-brand-logos {
-  margin-top: 6px;
-}
 @media (hover: hover) and (pointer: fine) {
   .cx-why__tile:hover {
     translate: 0 -4px;
@@ -309,8 +306,7 @@ html[lang='ar'] .cx-why__tile h3 {
   .cx-why__tile h3 {
     flex: 1;
   }
-  .cx-why__tile p,
-  .cx-why__tile .pay-brand-logos {
+  .cx-why__tile p {
     flex-basis: 100%;
   }
 }
