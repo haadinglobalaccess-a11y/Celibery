@@ -67,6 +67,9 @@ html[lang='ar'] .storefront .cx-display { letter-spacing: 0; line-height: 1.4; }
 .storefront .cx-catguide h2:first-child { margin-top: 0; }
 .storefront .cx-catguide h3 { font-size: 1.05rem; margin: 18px 0 6px; }
 .storefront .cx-catguide p { line-height: 1.75; color: var(--cx-ink-2, #33404a); margin: 0 0 12px; }
+/* Links inside guide text must look like links: colour and underline. */
+.storefront :is(.cx-article__body, .cx-catguide__text) a { color: var(--accent-text); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.storefront :is(.cx-article__body, .cx-catguide__text) a:hover { text-decoration-thickness: 2px; }
 .storefront .cx-catguide__faq details { border-bottom: 1px solid var(--cx-line, #e3e8ec); padding: 14px 0; }
 .storefront .cx-catguide__faq summary { cursor: pointer; font-weight: 600; list-style-position: inside; }
 .storefront .cx-catguide__faq details p { margin-top: 10px; }

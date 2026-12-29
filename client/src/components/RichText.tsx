@@ -40,6 +40,11 @@ function inline(text: string, key: string, links = false): ReactNode[] {
   return out;
 }
 
+/** One line of text with **bold** and [label](link), for text laid out elsewhere (category guides). */
+export function InlineText({ text }: { text: string }) {
+  return <>{inline(text, 'i', true)}</>;
+}
+
 /**
  * Renders product description text in the format the API serves (server/src/lib/text.ts):
  * paragraphs separated by a blank line, single line breaks kept, "- " list items, "### " sub-headings

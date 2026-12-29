@@ -120,7 +120,7 @@ export function Categories() {
               onChange={(url, a) => setEdit({ ...edit, image: url ? { url, alt: edit.name, ...(a ? { mediaId: a._id, variants: a.variants?.map((v) => ({ width: v.width, url: v.url })), width: a.width ?? null, height: a.height ?? null } : {}) } : undefined })}
             />
             <LocInput label="Description" textarea value={edit.description} onChange={(v) => setEdit({ ...edit, description: v })} hint="2–3 sentences about what this category really offers. Shown on the category page and used as its meta description." />
-            <LocInput label="Buying guide (below the products)" textarea value={edit.guide} onChange={(v) => setEdit({ ...edit, guide: v })} hint='Longer help for choosing in this category. One paragraph per line; start a line with "## " for a heading. Only true facts about your products.' />
+            <LocInput label="Buying guide (below the products)" textarea value={edit.guide} onChange={(v) => setEdit({ ...edit, guide: v })} hint='Longer help for choosing in this category. Links: [text](/en/p/product-address). One paragraph per line; start a line with "## " for a heading. Only true facts about your products.' />
             <div className="field span-2">
               <span className="label">Questions on this category page</span>
               {(edit.faqs ?? []).map((f, i) => (

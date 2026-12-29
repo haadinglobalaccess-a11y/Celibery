@@ -208,11 +208,12 @@ describe('server-rendered pages for crawlers', () => {
   it('a category buying guide and its questions are page text, with FAQPage data; the category list stays light', async () => {
     await Category.updateOne(
       { slug: 'power-banks' },
-      { guide: { ar: '## كيف تختار', en: '## How to choose\nPick the capacity for your trip.' }, faqs: [{ question: { ar: 'س', en: 'Can I fly with it?' }, answer: { ar: 'ج', en: 'Up to 100 Wh.' } }] },
+      { guide: { ar: '## كيف تختار', en: '## How to choose\nPick the capacity for your trip in [our guide](/en/blog/choose), not [this](javascript:x).' }, faqs: [{ question: { ar: 'س', en: 'Can I fly with it?' }, answer: { ar: 'ج', en: 'Up to 100 Wh.' } }] },
     );
     bumpPublicCacheVersion();
     const c = await bot('/en/c/power-banks');
-    expect(c.text).toContain('<h2>How to choose</h2><p>Pick the capacity for your trip.</p>');
+    expect(c.text).toContain('<h2>How to choose</h2><p>Pick the capacity for your trip in <a href="');
+    expect(c.text).toMatch(/<a href="[^"]*\/en\/blog\/choose">our guide<\/a>, not this\.<\/p>/);
     expect(c.text).toContain('<h3>Can I fly with it?</h3><p>Up to 100 Wh.</p>');
     const faq = ldOf(c.text)!['@graph'].find((x) => x['@type'] === 'FAQPage') as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] };
     expect(faq.mainEntity).toEqual([{ '@type': 'Question', name: 'Can I fly with it?', acceptedAnswer: { '@type': 'Answer', text: 'Up to 100 Wh.' } }]);
