@@ -41,6 +41,8 @@ test('the section keeps its headings and plays the premium entrance on every ent
     await expect(items.nth(i).locator('.cx-why__icon svg')).toHaveCount(1);
     await expect(items.nth(i).locator('h3')).not.toBeEmpty();
   }
+  // The payment tile names the methods in words only; the badges stay in the footer and checkout.
+  await expect(items.locator('img')).toHaveCount(0);
 
   // Tiles are staggered one after another (90ms per tile).
   const delays = await items.evaluateAll((els) => els.map((e) => getComputedStyle(e).getPropertyValue('--d').trim()));

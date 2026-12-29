@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArtFrame } from '../components/ArtFrame';
 import { ProductCard } from '../components/ProductCard';
 import { Icon, InlineArrow } from '../components/Icon';
-import { PayLogos, Price } from '../components/ui';
+import { Price } from '../components/ui';
 import { useI18n } from '../i18n/I18n';
 import { post } from '../lib/api';
 import { errorText } from '../lib/apiErrors';
@@ -390,7 +390,6 @@ export function WhyCelibery() {
               </span>
               <h3>{w.t}</h3>
               <p>{w.d}</p>
-              {w.key === 'payment' ? <PayLogos /> : null}
             </li>
           ))}
         </ul>
