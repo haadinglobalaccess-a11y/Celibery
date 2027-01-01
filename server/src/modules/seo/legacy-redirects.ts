@@ -134,6 +134,28 @@ function keptQuery(req: Request, target: string) {
   return s ? `?${s}` : '';
 }
 
+/**
+ * A product of this store that is no longer sold (deleted, or its slug changed): /ar|en/p/<slug> answers
+ * 301 to the same model's current page, else its category, instead of 404. Measured 2 Jan 2027: Google
+ * still showed three removed product pages (CEL20, CEL-106, CEL-222-IP) that now answered 404.
+ */
+export function removedProductRedirects() {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    const m = /^\/(ar|en)\/p\/([a-z0-9][a-z0-9-]{0,199})\/?$/.exec(req.path);
+    if (!m || !databaseReady()) return next();
+    try {
+      if (await Product.exists({ slug: m[2], status: 'active' })) return next();
+      const to = await productTarget(m[2]);
+      if (!to || to === `/p/${m[2]}`) return next();
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      return res.redirect(301, `/${m[1]}${to}${keptQuery(req, to)}`);
+    } catch {
+      return next();
+    }
+  };
+}
+
 export const LEGACY_PATHS = /^\/(products|collections|pages|policies|blogs|search$|cart$|account)(\/|$)/;
 
 export function legacyRedirects(clientDir?: string) {
