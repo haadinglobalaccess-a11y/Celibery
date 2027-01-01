@@ -22,7 +22,7 @@ import { accountRoutes } from './modules/account/account.routes';
 import { adminRoutes } from './modules/admin';
 import { authRoutes } from './modules/auth/auth.routes';
 import { llms, llmsFull, robots, sitemap, sitemapPart } from './modules/catalog/catalog.controller';
-import { legacyRedirects } from './modules/seo/legacy-redirects';
+import { legacyRedirects, removedProductRedirects } from './modules/seo/legacy-redirects';
 import { merchantFeed } from './modules/seo/merchant-feed';
 import { prerender } from './modules/seo/prerender';
 import { PRIVATE_PATH, normalizePath, spaStatus } from './modules/seo/route-status';
@@ -238,6 +238,9 @@ export function createApp(opts: { serveClient?: string } = {}): Express {
   // the matching new page, or a real 404 when there is none (modules/seo/legacy-redirects.ts).
   const clientDir = opts.serveClient && fs.existsSync(opts.serveClient) ? opts.serveClient : undefined;
   app.get(/^\/(products|collections|pages|policies|blogs|search|cart|account)(\/.*)?$/i, legacyRedirects(clientDir));
+
+  // A product page whose product is no longer sold: 301 to the same model or its category.
+  app.get(/^\/(ar|en)\/p\/[^/]+\/?$/, removedProductRedirects());
 
   // Crawlers (search, AI assistants, link previews) get server-rendered pages (modules/seo/prerender.ts).
   // On Vercel only crawlers are routed here; on a single server people fall through to the storefront.

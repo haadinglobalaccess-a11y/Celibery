@@ -42,6 +42,18 @@ describe('old Shopify URLs redirect permanently to the new storefront (SEO migra
     }
   });
 
+  it('a removed product of this store goes to the same model, else its category, in the same language', async () => {
+    let r = await get('/ar/p/celibery-power-bank-10-000mah-cel10');
+    expect(r.status).toBe(301);
+    expect(r.headers.location).toBe(`/ar/p/${handle}`);
+    r = await get('/en/p/celibery-power-bank-20-000mah-cel20?utm_source=meta');
+    expect(r.status).toBe(301);
+    expect(r.headers.location).toBe('/en/c/power-banks?utm_source=meta');
+    // A live product page, and a draft, are left alone.
+    expect((await get(`/en/p/${handle}`)).status).not.toBe(301);
+    expect((await get('/en/p/some-unknown-thing')).status).not.toBe(301);
+  });
+
   it('drops Shopify parameters but keeps campaign tags', async () => {
     const r = await get(`/products/${handle}?variant=4455&utm_source=instagram`);
     expect(r.status).toBe(301);
