@@ -225,7 +225,7 @@ const T = {
     blog: 'المدونة',
     blogTitle: 'مدونة سيليبري وأدلة الشراء',
     blogDesc: 'أدلة شراء ونصائح من سيليبري: كيف تختار الباور بانك والشاحن والكابل المناسب لجوالك وسفرك.',
-    productsInArticle: 'منتجات في هذا المقال',
+    productsInArticle: 'المنتجات المناسبة لهذا الدليل',
     moreArticles: 'مقالات أخرى',
     guides: 'أدلة تساعدك على الاختيار',
     supportIntro: 'تجد هنا إجابات الأسئلة الشائعة وتتبع الطلب وسياسات التوصيل والضمان والإرجاع. إذا احتجت إلى مساعدة إضافية فتواصل معنا مباشرة.',
@@ -272,7 +272,7 @@ const T = {
     blog: 'Blog',
     blogTitle: 'CELIBERY blog and buying guides',
     blogDesc: 'Buying guides and tips from CELIBERY: how to choose the right power bank, charger and cable for your phone and travel.',
-    productsInArticle: 'Products in this article',
+    productsInArticle: 'Shop the products in this guide',
     moreArticles: 'More articles',
     guides: 'Guides to help you choose',
     supportIntro: 'Find answers to common questions, track your order, and read the delivery, warranty and returns policies. If you need more help, contact us directly.',
@@ -870,10 +870,11 @@ async function blogPostPage(c: Ctx, slug: string): Promise<Built | null> {
   const cover = p.coverImage?.url || '';
   const body = [
     p.publishedAt ? `<p><time datetime="${new Date(p.publishedAt).toISOString()}">${esc(dateText(p.publishedAt, lang))}</time> · ${esc(p.author || 'CELIBERY')}</p>` : '',
+    // The products first: the reader came to buy; the guide follows.
+    p.products?.length ? `<section><h2>${esc(t.productsInArticle)}</h2>${productList(p.products, lang, base)}</section>` : '',
     cover ? `<img src="${esc(cover)}" alt="${esc(L(p.coverImage?.alt, lang) || title)}" width="1600" height="900">` : '',
     excerpt ? `<p><strong>${esc(excerpt)}</strong></p>` : '',
     `<article>${richHtml(bodyText, base)}</article>`,
-    p.products?.length ? `<section><h2>${esc(t.productsInArticle)}</h2>${productList(p.products, lang, base)}</section>` : '',
     p.more?.length ? `<section><h2>${esc(t.moreArticles)}</h2><ul>${p.more.map((m) => `<li><a href="${base}/${lang}/blog/${esc(m.slug)}">${esc(L(m.title, lang))}</a></li>`).join('')}</ul></section>` : '',
     `<p><a href="${base}/${lang}/blog">${esc(t.blogTitle)}</a></p>`,
   ].join('');
@@ -955,7 +956,8 @@ function chrome(c: { lang: Lang; base: string; categories: Ctx['categories']; lo
   const logo = c.logo
     ? `<span class="logo logo--brand logo--upload"><img src="${esc(trimmedLogo(c.logo))}" alt="${esc(t.brand)}"></span>`
     : `<span class="logo logo--brand"><img src="/brand/celibery-logo-480.webp" srcset="/brand/celibery-logo-480.webp 480w, /brand/celibery-logo-960.webp 960w" sizes="(min-width: 960px) 160px, 128px" width="480" height="107" alt="${esc(t.brand)}"></span>`;
-  const header = `<header class="header ssr-head"><div class="container header__bar"><a class="header__brand" href="${base}/${lang}">${logo}</a><nav class="ssr-nav" aria-label="${esc(t.categories)}"><ul><li><a href="${base}/${lang}/shop">${esc(t.shop)}</a></li>${c.categories.map((x) => `<li><a href="${base}/${lang}/c/${esc(x.slug)}">${esc(L(x.name as Loc, lang))}</a></li>`).join('')}<li><a href="${base}/${lang}/bundles">${esc(t.bundles)}</a></li><li><a href="${base}/${lang}/blog">${esc(t.blog)}</a></li></ul></nav><a href="${base}/${other}${rest}" hreflang="${other}" lang="${other}">${esc(t.other)}</a></div></header>`;
+  // Products first: the header links the shop and its categories; guides are in the footer.
+  const header = `<header class="header ssr-head"><div class="container header__bar"><a class="header__brand" href="${base}/${lang}">${logo}</a><nav class="ssr-nav" aria-label="${esc(t.categories)}"><ul><li><a href="${base}/${lang}/shop">${esc(t.shop)}</a></li>${c.categories.map((x) => `<li><a href="${base}/${lang}/c/${esc(x.slug)}">${esc(L(x.name as Loc, lang))}</a></li>`).join('')}</ul></nav><a href="${base}/${other}${rest}" hreflang="${other}" lang="${other}">${esc(t.other)}</a></div></header>`;
   const footer = `<footer class="ssr-foot"><nav aria-label="${esc(t.policies)}"><ul><li><a href="${base}/${lang}/about">${esc(t.about)}</a></li><li><a href="${base}/${lang}/blog">${esc(t.blog)}</a></li><li><a href="${base}/${lang}/faq">${esc(t.faq)}</a></li><li><a href="${base}/${lang}/support">${esc(t.support)}</a></li><li><a href="${base}/${lang}/contact">${esc(t.contact)}</a></li><li><a href="${base}/${lang}/track">${esc(t.track)}</a></li>${pages.map((p) => `<li><a href="${base}/${lang}/page/${esc(p.slug)}">${esc(L(p.title, lang) || p.slug)}</a></li>`).join('')}</ul></nav><p>© ${new Date().getFullYear()} CELIBERY International</p></footer>`;
   return { header, footer };
 }

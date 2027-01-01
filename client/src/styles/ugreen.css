@@ -786,3 +786,20 @@ html[dir='rtl'] .cx-article__answer {
 .cx-article__more {
   padding-block: clamp(40px, 6vw, 72px);
 }
+/* Products first on a guide: compact, right under the title. */
+.cx-article__products--top {
+  padding-block: clamp(20px, 3vw, 36px) clamp(12px, 2vw, 24px);
+}
+.cx-article__products--top .cx-display {
+  margin-bottom: 8px;
+  font-size: clamp(1.25rem, 1rem + 0.8vw, 1.75rem);
+}
+.cx-article__shopline {
+  margin: 0 0 18px;
+  color: var(--cx-muted, #666);
+}
+.cx-article__shopline a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
