@@ -37,8 +37,9 @@ test('blog: admin adds starter guides; published articles show on /blog in Engli
     await expect(page.locator('h1')).toHaveCount(1);
     await expect(page.locator('.cx-article__answer')).toContainText('three numbers');
     await expect(page.getByRole('heading', { name: 'Can I take a power bank on a plane?' })).toBeVisible();
-    // The header links to the blog; Arabic article is right-to-left.
-    await expect(page.locator('header').getByRole('link', { name: 'Blog' }).first()).toBeVisible();
+    // Products come first: the header links the shop, the footer keeps the blog; Arabic article is right-to-left.
+    await expect(page.locator('header').getByRole('link', { name: 'Blog' })).toHaveCount(0);
+    await expect(page.locator('footer').getByRole('link', { name: 'Blog' }).first()).toBeAttached();
     await page.goto('/ar/blog/how-to-choose-a-power-bank');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByRole('heading', { name: 'هل يمكنني أخذ الباور بانك في الطائرة؟' })).toBeVisible();

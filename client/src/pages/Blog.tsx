@@ -8,6 +8,7 @@ import { useApi } from '../lib/hooks';
 import { responsiveImg } from '../lib/media';
 import { absoluteUrl, useSeo } from '../lib/useSeo';
 import type { Localized, ProductCardData } from '../lib/types';
+import { useSettings } from '../state/settings';
 
 /**
  * Blog / buying guides (SEO, AEO, GEO). Articles answer the questions people ask search engines and
@@ -18,8 +19,8 @@ type Post = PostCard & { body?: Localized; updatedAt?: string; seo?: { title?: L
 
 const copy = (lang: string) =>
   lang === 'ar'
-    ? { blog: 'المدونة', title: 'مدونة سيليبري وأدلة الشراء', lead: 'أدلة شراء ونصائح من سيليبري: كيف تختار الباور بانك والشاحن والكابل المناسب لجوالك وسفرك.', eyebrow: 'أدلة ونصائح', read: 'اقرأ المقال', empty: 'لا توجد مقالات منشورة بعد.', products: 'منتجات في هذا المقال', more: 'مقالات أخرى', all: 'كل المقالات' }
-    : { blog: 'Blog', title: 'CELIBERY blog and buying guides', lead: 'Buying guides and tips from CELIBERY: how to choose the right power bank, charger and cable for your phone and travel.', eyebrow: 'Guides & tips', read: 'Read the article', empty: 'No articles published yet.', products: 'Products in this article', more: 'More articles', all: 'All articles' };
+    ? { blog: 'المدونة', title: 'مدونة سيليبري وأدلة الشراء', lead: 'أدلة شراء ونصائح من سيليبري: كيف تختار الباور بانك والشاحن والكابل المناسب لجوالك وسفرك.', eyebrow: 'أدلة ونصائح', read: 'اقرأ المقال', empty: 'لا توجد مقالات منشورة بعد.', products: 'المنتجات المناسبة لهذا الدليل', free: 'توصيل مجاني لكل مدن السعودية', cod: 'الدفع عند الاستلام', shopAll: 'تسوق كل المنتجات', more: 'مقالات أخرى', all: 'كل المقالات' }
+    : { blog: 'Blog', title: 'CELIBERY blog and buying guides', lead: 'Buying guides and tips from CELIBERY: how to choose the right power bank, charger and cable for your phone and travel.', eyebrow: 'Guides & tips', read: 'Read the article', empty: 'No articles published yet.', products: 'Shop the products in this guide', free: 'Free delivery to every Saudi city', cod: 'Cash on delivery', shopAll: 'Shop all products', more: 'More articles', all: 'All articles' };
 
 const dateText = (d: string | null | undefined, lang: string) =>
   d ? new Date(d).toLocaleDateString(lang === 'ar' ? 'ar-SA-u-ca-gregory' : 'en-GB', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
@@ -74,6 +75,9 @@ export function BlogPost() {
   const { slug } = useParams();
   const { t, lang, p } = useI18n();
   const c = copy(lang);
+  const settings = useSettings();
+  // Only what the store settings promise today.
+  const shopLine = [settings?.commerce?.freeDelivery ? c.free : '', settings?.payments?.cod ? c.cod : ''].filter(Boolean).join(' · ');
   const { data, error, loading, reload } = useApi<Post>(`/api/blog/${slug}`);
   const title = L(data?.title, lang);
   const excerpt = L(data?.excerpt, lang);
@@ -109,6 +113,20 @@ export function BlogPost() {
           </p>
         </div>
       </header>
+      {/* The products first: most readers arrive from Google and should see what to buy before the guide. */}
+      {data.products?.length ? (
+        <section className="cx-pdp__section cx-article__products cx-article__products--top" aria-label={c.products}>
+          <div className="container">
+            <h2 className="cx-display">{c.products}</h2>
+            <p className="cx-article__shopline">{shopLine ? `${shopLine} · ` : ''}<Link to={p('/shop')}>{c.shopAll}</Link></p>
+            <div className="cx-grid">
+              {data.products.map((x, i) => (
+                <ProductCard key={x._id} product={x} index={i} />
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
       <div className="container cx-article__narrow">
         {data.coverImage?.url ? (
           <figure className="cx-article__cover">
@@ -119,18 +137,6 @@ export function BlogPost() {
         {excerpt ? <p className="cx-article__answer">{excerpt}</p> : null}
         <RichText className="cx-article__body" text={L(data.body, lang)} links />
       </div>
-      {data.products?.length ? (
-        <section className="cx-pdp__section cx-article__products">
-          <div className="container">
-            <h2 className="cx-display">{c.products}</h2>
-            <div className="cx-grid">
-              {data.products.map((x, i) => (
-                <ProductCard key={x._id} product={x} index={i} />
-              ))}
-            </div>
-          </div>
-        </section>
-      ) : null}
       {data.more?.length ? (
         <section className="container cx-article__more">
           <h2 className="cx-display">{c.more}</h2>

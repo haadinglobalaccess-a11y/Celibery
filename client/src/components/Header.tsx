@@ -149,7 +149,8 @@ export function Header() {
             </button>
             {bundles ? <Link to={p('/bundles')}>{t.nav.bundles}</Link> : null}
             <Link to={p('/track')}>{t.nav.track}</Link>
-            <Link to={p('/blog')}>{lang === 'ar' ? 'المدونة' : 'Blog'}</Link>
+            {/* Products first: guides are linked from the footer. */}
+            <Link to={p('/shop')}>{t.nav.allProducts}</Link>
             <Link to={p('/faq')}>{t.footer.help}</Link>
           </nav>
           <div className="header__actions">
@@ -265,7 +266,6 @@ export function Header() {
                 </Link>
               ))}
               {bundles ? <Link to={p('/bundles')}>{t.nav.bundles}</Link> : null}
-              <Link to={p('/blog')}>{lang === 'ar' ? 'المدونة' : 'Blog'}</Link>
               <Link to={p('/faq')}>{t.footer.help}</Link>
               <Link to={p('/track')} className="mnav__util mnav__util--first">
                 {t.nav.track}
