@@ -426,7 +426,8 @@ export default function Checkout() {
             <h2>
               <span className="step-num">2</span> {t.checkout.payment}
             </h2>
-            {settings?.payments?.sandbox ? <p className="alert alert--warning">{t.checkout.sandboxNote}</p> : null}
+            {/* Cash on delivery is a real order: the test-mode note is only for the online methods. */}
+            {settings?.payments?.sandbox && method !== 'cod' ? <p className="alert alert--warning">{t.checkout.sandboxNote}</p> : null}
             {methods.length ? (
               <div className="pay-options" role="radiogroup" aria-label={t.checkout.payment}>
                 {methods.map((m) => (
