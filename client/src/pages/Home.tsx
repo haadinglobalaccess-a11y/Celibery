@@ -106,7 +106,9 @@ export default function Home() {
       }
     : null;
   // Admin → Settings → SEO overrides the default homepage title / description.
-  useSeo(L(settings?.seo?.title, lang) || seoCopy.homeTitle(lang), L(settings?.seo?.description, lang) || seoCopy.homeDescription(lang), {
+  const sc = settings?.commerce;
+  const homePerks = { freeDelivery: sc?.shippingAvailable !== false && sc?.freeDelivery, cod: settings?.payments?.cod, warrantyMonths: sc?.warrantyEnabled ? sc.warrantyMonths : 0 };
+  useSeo(L(settings?.seo?.title, lang) || seoCopy.homeTitle(lang), L(settings?.seo?.description, lang) || seoCopy.homeDescription(lang, homePerks), {
     image: settings?.brand?.logoUrl,
     jsonLd: orgLd,
     fullTitle: true,

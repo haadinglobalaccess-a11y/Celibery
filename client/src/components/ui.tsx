@@ -159,7 +159,8 @@ export function Crumbs({ items }: { items: { label: string; to?: string }[] }) {
 export function PayLogos() {
   const pay = useSettings()?.payments;
   const i18n = useMaybeI18n();
-  if (!pay || !(pay.card || pay.applepay || pay.stcpay || pay.tabby)) return null;
+  // In test mode no card is really charged, so no card brand is promised.
+  if (!pay || pay.sandbox || !(pay.card || pay.applepay || pay.stcpay || pay.tabby)) return null;
   // Official badges (public/payment-logos/README.md), only for methods enabled in Admin → Payments.
   // Card payments run through MyFatoorah or Moyasar, which accept mada, Visa and Mastercard.
   const brands: [boolean | undefined, string, string][] = [
