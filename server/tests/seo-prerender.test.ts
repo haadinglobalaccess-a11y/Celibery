@@ -293,6 +293,11 @@ describe('SEO copy', () => {
   it('keeps descriptions within one snippet and titles readable', () => {
     for (const lang of ['ar', 'en'] as const) {
       expect(seoCopy.homeDescription(lang).length).toBeLessThanOrEqual(160);
+      // The store's promises go in only when they are switched on.
+      const all = seoCopy.homeDescription(lang, { freeDelivery: true, cod: true, warrantyMonths: 24 });
+      expect(all.length).toBeLessThanOrEqual(160);
+      expect(all).toContain(lang === 'ar' ? 'الدفع عند الاستلام' : 'cash on delivery');
+      expect(seoCopy.homeDescription(lang, { freeDelivery: true })).not.toContain(lang === 'ar' ? 'الدفع عند الاستلام' : 'cash on delivery');
       expect(seoCopy.homeTitle(lang).length).toBeLessThanOrEqual(65);
       expect(seoCopy.productDescription(lang, { name: 'X', text: 'a '.repeat(200), price: 9900, inStock: true }).length).toBeLessThanOrEqual(158);
       expect(seoCopy.productDescription(lang, { name: 'Cable 1m', text: '', price: 3900, inStock: false })).toContain(lang === 'ar' ? '39.00 ر.س' : 'SAR 39.00');

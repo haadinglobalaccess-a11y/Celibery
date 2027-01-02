@@ -93,10 +93,21 @@ const CATEGORY_KEYWORDS: Record<string, { title: Record<SeoLang, string>; noun: 
 export const seoCopy = {
   homeTitle: (lang: SeoLang) => (lang === 'ar' ? 'سيليبري السعودية – شواحن وباور بانك وكابلات وسماعات' : 'CELIBERY Saudi Arabia – Chargers, Power Banks, Cables & Audio'),
 
-  homeDescription: (lang: SeoLang) =>
-    lang === 'ar'
-      ? 'متجر سيليبري الرسمي في السعودية: شواحن سريعة وباور بانك وكابلات وسماعات وإكسسوارات السيارة. الأسعار بالريال شاملة ضريبة القيمة المضافة مع دفع آمن.'
-      : 'The official CELIBERY store in Saudi Arabia: fast chargers, power banks, cables, headphones and car accessories. Prices in SAR including VAT, secure checkout.',
+  /** The store's own promises (free delivery, cash on delivery, warranty) from Admin → Settings, when they are on: they are what makes a shopper in Saudi Arabia click. */
+  homeDescription: (lang: SeoLang, perks: { freeDelivery?: boolean; cod?: boolean; warrantyMonths?: number } = {}) => {
+    const ar = lang === 'ar';
+    const lead = ar
+      ? 'متجر سيليبري في السعودية: شواحن سريعة وباور بانك وكابلات وسماعات وإكسسوارات السيارة.'
+      : 'CELIBERY in Saudi Arabia: fast chargers, power banks, cables, headphones and car accessories.';
+    const years = perks.warrantyMonths && perks.warrantyMonths % 12 === 0 ? perks.warrantyMonths / 12 : 0;
+    const list = [
+      perks.freeDelivery ? (ar ? 'توصيل مجاني لكل المدن' : 'Free delivery to every city') : '',
+      perks.cod ? (ar ? 'الدفع عند الاستلام' : 'cash on delivery') : '',
+      years ? (ar ? (years === 2 ? 'ضمان سنتين' : `ضمان ${years} سنوات`) : `${years}-year warranty`) : '',
+    ].filter(Boolean);
+    if (!list.length) return ar ? `${lead} الأسعار بالريال شاملة ضريبة القيمة المضافة.` : `${lead} Prices in SAR including VAT.`;
+    return `${lead} ${list.join(ar ? '، ' : ', ')}.`;
+  },
 
   shopTitle: (lang: SeoLang) => (lang === 'ar' ? 'كل المنتجات – شواحن وباور بانك وكابلات وسماعات' : 'All Products – Chargers, Power Banks, Cables & Audio'),
 

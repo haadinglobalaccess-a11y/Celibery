@@ -440,7 +440,10 @@ async function homePage(c: Ctx): Promise<Built> {
   const { lang, base, settings } = c;
   const t = T[lang];
   const seoTitle = L(settings?.seo?.title as Loc, lang);
-  const desc = L(settings?.seo?.description as Loc, lang) || seoCopy.homeDescription(lang);
+  const sc = (settings?.commerce ?? {}) as { freeDelivery?: boolean; shippingAvailable?: boolean; codEnabled?: boolean; warrantyEnabled?: boolean; warrantyMonths?: number };
+  const desc =
+    L(settings?.seo?.description as Loc, lang) ||
+    seoCopy.homeDescription(lang, { freeDelivery: sc.shippingAvailable !== false && sc.freeDelivery, cod: sc.codEnabled, warrantyMonths: sc.warrantyEnabled ? sc.warrantyMonths : 0 });
   const [featured, faq, home] = await Promise.all([activeProducts({}, 24), publicFaqPage().catch(() => null), catalog.homePayload().catch(() => null)]);
   const story = L((settings?.homepage as { brandStory?: Loc } | undefined)?.brandStory, lang) || t.story;
   const faqs = (faq?.items ?? []).filter((f) => L(f.question, lang) && L(f.answer, lang)).slice(0, 8);

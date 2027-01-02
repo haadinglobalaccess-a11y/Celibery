@@ -23,7 +23,9 @@ export function useServicePromises(): ServicePromise[] {
           : L(commerce.estimatedDelivery, lang) || (commerce.courierName ? t.product.deliveryBy(commerce.courierName) : ''),
       };
   const pay = settings?.payments;
-  const methods = pay ? (['card', 'applepay', 'stcpay', 'tabby', 'cod'] as const).filter((m) => pay[m]).map((m) => t.home.payNames[m]) : [];
+  // Same rule as the product page: online methods are named only once payments are live (not in test mode).
+  const live = pay && !pay.sandbox;
+  const methods = pay ? (['card', 'applepay', 'stcpay', 'tabby', 'cod'] as const).filter((m) => (m === 'cod' ? pay.cod : live && pay[m])).map((m) => t.home.payNames[m]) : [];
   return [
     { key: 'delivery', icon: 'truck', ...deliveryItem },
     ...(commerce?.warrantyEnabled && commerce.warrantyMonths ? [{ key: 'warranty' as const, icon: 'shield' as const, t: t.service.warranty(commerce.warrantyMonths), d: warranty.d }] : []),
