@@ -29,7 +29,10 @@ export function useServicePromises(): ServicePromise[] {
   return [
     { key: 'delivery', icon: 'truck', ...deliveryItem },
     ...(commerce?.warrantyEnabled && commerce.warrantyMonths ? [{ key: 'warranty' as const, icon: 'shield' as const, t: t.service.warranty(commerce.warrantyMonths), d: warranty.d }] : []),
-    ...(methods.length ? [{ key: 'payment' as const, icon: 'lock' as const, t: payment.t, d: `${methods.join(t.home.listJoin)}.` }] : []),
+    // With no online method live, the one way to pay is its own heading: "Cash on delivery", not "secure payment".
+    ...(methods.length
+      ? [live ? { key: 'payment' as const, icon: 'lock', t: payment.t, d: `${methods.join(t.home.listJoin)}.` } : { key: 'payment' as const, icon: 'cash', t: t.home.payNames.cod, d: `${methods.join(t.home.listJoin)}.` }]
+      : []),
     ...(settings?.business?.whatsappNumber ? [{ key: 'support' as const, icon: 'chat' as const, ...support }] : []),
   ];
 }
